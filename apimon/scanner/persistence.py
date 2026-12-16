@@ -414,7 +414,14 @@ def serialize_endpoint(
     health: str | None = None,
 ) -> dict[str, Any]:
     paused = config.is_paused if config is not None else endpoint.method.upper() not in {"GET", "HEAD"}
-    status = health or ("paused" if paused else "unknown")
+    if paused:
+        status = "paused"
+    elif health:
+        status = health
+    elif endpoint.health_state in {"healthy", "degraded", "down"}:
+        status = endpoint.health_state
+    else:
+        status = "unknown"
     return {
         "id": str(endpoint.id),
         "project_id": str(endpoint.project_id),
@@ -452,6 +459,11 @@ def serialize_endpoint(
         "headers_configured": bool(config and config.headers_encrypted),
         "next_run_at": isoformat(config.next_run_at) if config else None,
         "last_run_at": isoformat(config.last_run_at) if config else None,
+        "last_status_code": endpoint.last_status_code,
+        "last_latency_ms": endpoint.last_latency_ms,
+        "last_checked_at": isoformat(endpoint.last_checked_at),
+        "consecutive_failures": endpoint.consecutive_failures,
+        "consecutive_successes": endpoint.consecutive_successes,
         "created_at": isoformat(endpoint.created_at),
         "updated_at": isoformat(endpoint.updated_at),
     }

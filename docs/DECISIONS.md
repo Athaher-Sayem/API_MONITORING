@@ -21,3 +21,8 @@ following defaults apply.
 | 14 | SSRF guard resolves hostnames and validates every redirect hop. | Prevents DNS rebinding and redirect bypasses. |
 | 15 | Frontend build output is copied into `apimon/web` and packaged in the wheel. | Customers never need Node.js at runtime. |
 | 16 | LLM fallback is off by default and only sends selected snippets with the user's own key and strict JSON validation. | Privacy and safety by default. |
+| 17 | SSRF guard resolves hostnames, validates every resolved address against blocked ranges/allowlist, and pins the request to the validated IP while preserving the Host header and TLS SNI. Redirects are followed manually with per-hop validation and auth headers dropped on host change. | Prevents DNS rebinding and redirect-based SSRF bypasses. |
+| 18 | Unresolved path placeholders (for example `{id}`) use `1` as the synthetic sample value unless a URL override is configured. | Lets discovered dynamic routes run without extra configuration; users can override per endpoint. |
+| 19 | Check phase timings are derived from httpcore's async trace extension; TTFB covers request send through response headers, transfer covers response body. | Real timing breakdown while still using httpx. |
+| 20 | The embedded scheduler claims due configs by advancing next_run_at in the database before dispatch, with jitter, global and per-host semaphores. After downtime each due endpoint runs once and reschedules from now. | Restart-safe scheduling without alert/check storms. |
+| 21 | Scheduler work is embedded in the single server worker; running multiple workers against the same database is unsupported. | Avoids duplicate scheduling without an external broker. |

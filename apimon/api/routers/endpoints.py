@@ -189,10 +189,7 @@ async def list_endpoints(
     rows = (await db.execute(base.limit(page_size).offset((page - 1) * page_size))).all()
     items = []
     for endpoint, config, service_name, group_name in rows:
-        health = "paused" if (config is None or config.is_paused) else "unknown"
-        items.append(
-            serialize_endpoint(endpoint, config, service_name=service_name, group_name=group_name, health=health)
-        )
+        items.append(serialize_endpoint(endpoint, config, service_name=service_name, group_name=group_name))
     return {"items": items, "total": total, "page": page, "page_size": page_size}
 
 
@@ -243,13 +240,7 @@ async def get_endpoint(
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     endpoint, config, service_name, group_name = await _load_endpoint(db, endpoint_id)
-    return serialize_endpoint(
-        endpoint,
-        config,
-        service_name=service_name,
-        group_name=group_name,
-        health="paused" if config.is_paused else "unknown",
-    )
+    return serialize_endpoint(endpoint, config, service_name=service_name, group_name=group_name)
 
 
 @router.patch("/endpoints/{endpoint_id}")
@@ -362,9 +353,7 @@ async def update_endpoint(
     )
     await db.commit()
     endpoint, config, service_name, group_name = await _load_endpoint(db, endpoint_id)
-    return serialize_endpoint(
-        endpoint, config, service_name=service_name, group_name=group_name, health="paused" if config.is_paused else "unknown"
-    )
+    return serialize_endpoint(endpoint, config, service_name=service_name, group_name=group_name)
 
 
 @router.delete("/endpoints/{endpoint_id}", status_code=204)
