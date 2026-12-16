@@ -80,6 +80,12 @@ class Endpoint(UUIDMixin, TimestampMixin, SoftDeleteMixin, Base):
     related_tables: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     source_origin: Mapped[str] = mapped_column(String(20), default="code", nullable=False)
     is_manual: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    health_state: Mapped[str] = mapped_column(String(20), default="unknown", nullable=False)
+    last_status_code: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    last_latency_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    consecutive_failures: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    consecutive_successes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
 
 class EndpointConfig(UUIDMixin, TimestampMixin, Base):
