@@ -47,8 +47,8 @@ async def github_webhook(
         raise AppError("invalid_payload", "Webhook payload must be valid JSON", status_code=400) from exc
     ref = str(payload.get("ref") or "")
     branch = ref[len("refs/heads/") :] if ref.startswith("refs/heads/") else None
-    default_branch = project.default_branch or "main"
-    if branch and branch != default_branch:
+    default_branch = project.default_branch
+    if branch and default_branch and branch != default_branch:
         return {"ok": True, "ignored": True, "reason": "branch does not match the monitored branch"}
     if not project.repo_url:
         return {"ok": True, "ignored": True, "reason": "project has no repository URL"}
