@@ -68,6 +68,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.login_limiter = SlidingWindowLimiter(max_events=5, window_seconds=300)
+    app.state.ingest_limiter = SlidingWindowLimiter(
+        max_events=max(1, settings.ingest_rate_limit_per_minute), window_seconds=60
+    )
     app.state.runtime = None
 
     if settings.cors_origins:
@@ -185,6 +188,8 @@ def _register_feature_routers(app: FastAPI) -> None:
         ("apimon.api.routers.settings", "router"),
         ("apimon.api.routers.ingest", "router"),
         ("apimon.api.routers.realtime", "router"),
+        ("apimon.api.routers.api_keys", "router"),
+        ("apimon.api.routers.real_traffic", "router"),
         ("apimon.api.routers.license", "router"),
         ("apimon.api.routers.status_page", "router"),
     ]

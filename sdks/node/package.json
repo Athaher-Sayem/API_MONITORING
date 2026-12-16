@@ -1,0 +1,13 @@
+{
+  "name": "@apimon/sdk",
+  "version": "1.0.0",
+  "description": "Non-blocking real-traffic monitoring SDK for APIMon (Express, NestJS, Fastify)",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "license": "SEE LICENSE IN ../../LICENSE",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "test": "node --test test/sdk.test.js"
+  },
+  "files": ["index.js", "index.d.ts", "README.md"]
+}

@@ -21,6 +21,7 @@ from apimon.core.time import ensure_utc, isoformat, utcnow
 from apimon.db.models import (
     AlertChannel,
     AlertDelivery,
+    AlertRule,
     Endpoint,
     Incident,
     IncidentEndpoint,
@@ -54,6 +55,7 @@ class AlertDeliveryWorker:
         counts = {"sent": 0, "retrying": 0, "failed": 0}
         async with self.session_factory() as session:
             await self._enqueue_escalations(session, now)
+            await self._enqueue_sdk_no_data(session, now)
             rows = list(
                 (
                     await session.execute(
@@ -209,6 +211,81 @@ class AlertDeliveryWorker:
                         dedupe_key=f"escalation:{incident.id}:{rule.id}",
                         now=now,
                         is_escalation=True,
+                    )
+                    if delivery is not None:
+                        created += 1
+        return created
+
+    async def _enqueue_sdk_no_data(self, session: AsyncSession, now: datetime) -> int:
+        from apimon.db.models import SdkClient
+
+        rules = list(
+            (
+                await session.execute(
+                    select(AlertRule).where(AlertRule.rule_type == "sdk_no_data", AlertRule.is_enabled.is_(True))
+                )
+            ).scalars().all()
+        )
+        created = 0
+        for rule in rules:
+            project = await session.get(Project, rule.project_id)
+            if project is None or project.deleted_at is not None:
+                continue
+            clients = list(
+                (await session.execute(select(SdkClient).where(SdkClient.project_id == project.id))).scalars().all()
+            )
+            if not clients:
+                continue
+            minutes = max(1, int((rule.params or {}).get("minutes", 15)))
+            endpoint_stmt = select(Endpoint).where(Endpoint.project_id == project.id, Endpoint.deleted_at.is_(None))
+            if rule.scope_type == "endpoint" and rule.scope_id is not None:
+                endpoint_stmt = endpoint_stmt.where(Endpoint.id == rule.scope_id)
+            elif rule.scope_type == "service" and rule.scope_id is not None:
+                endpoint_stmt = endpoint_stmt.where(Endpoint.service_id == rule.scope_id)
+            elif rule.scope_type == "group" and rule.scope_id is not None:
+                endpoint_stmt = endpoint_stmt.where(Endpoint.group_id == rule.scope_id)
+            endpoint = (await session.execute(endpoint_stmt.limit(1))).scalars().first()
+            if endpoint is None:
+                continue
+            _, suppressed = await endpoint_maintenance_state(session, project.id, endpoint, now)
+            if suppressed:
+                continue
+            hygiene = await get_hygiene(session, project.id)
+            channels = await resolve_channels(session, project.id, rule)
+            for client in clients:
+                last_seen = ensure_utc(client.last_seen_at)
+                if last_seen is None or now - last_seen < timedelta(minutes=minutes):
+                    continue
+                for channel in channels:
+                    payload = {
+                        "event": "sdk_no_data",
+                        "severity": rule.severity,
+                        "rule_id": str(rule.id),
+                        "rule_name": rule.name,
+                        "summary": f"No SDK data from {client.name} ({client.language}) for over {minutes} minutes. Last seen {isoformat(client.last_seen_at)}.",
+                        "project": {"id": str(project.id), "name": project.name},
+                        "endpoint": {
+                            "id": str(endpoint.id),
+                            "name": endpoint.name,
+                            "method": endpoint.method,
+                            "path": endpoint.path,
+                            "service_id": str(endpoint.service_id),
+                        },
+                        "occurred_at": isoformat(now),
+                        "dashboard_url": f"{self.settings.base_url.rstrip('/')}/real-traffic",
+                        "dedupe_key": f"sdk_no_data:{rule.id}:{client.id}",
+                    }
+                    delivery = await enqueue_alert(
+                        session,
+                        project_id=project.id,
+                        rule=rule,
+                        channel=channel,
+                        endpoint=endpoint,
+                        event_type="sdk_no_data",
+                        payload=payload,
+                        hygiene=hygiene,
+                        dedupe_key=f"sdk_no_data:{rule.id}:{client.id}",
+                        now=now,
                     )
                     if delivery is not None:
                         created += 1
