@@ -1,0 +1,27 @@
+{
+  "name": "apimon/laravel",
+  "description": "Non-blocking real-traffic monitoring middleware for APIMon (Laravel)",
+  "type": "library",
+  "license": "proprietary",
+  "require": {
+    "php": "^8.1",
+    "illuminate/support": "^10.0 || ^11.0 || ^12.0",
+    "guzzlehttp/guzzle": "^7.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "Apimon\\Laravel\\": "src/"
+    }
+  },
+  "extra": {
+    "laravel": {
+      "providers": [
+        "Apimon\\Laravel\\ApimonServiceProvider"
+      ],
+      "aliases": {
+        "Apimon": "Apimon\\Laravel\\Facades\\Apimon"
+      }
+    }
+  },
+  "minimum-stability": "stable"
+}
