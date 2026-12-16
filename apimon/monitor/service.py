@@ -129,6 +129,10 @@ async def execute_check_for_endpoint(
     except AppError as exc:
         outcome = _configuration_outcome(exc.message)
     request_path = urlsplit(target.url).path if target is not None else endpoint.path
+    from apimon.incidents.engine import process_check_outcome
+    from apimon.incidents.maintenance import endpoint_maintenance_state
+
+    in_maintenance, _ = await endpoint_maintenance_state(session, endpoint.project_id, endpoint, checked_at)
     result = await store_check_result(
         session,
         endpoint.id,
@@ -139,21 +143,18 @@ async def execute_check_for_endpoint(
         request_path=request_path,
         client_app_id=client_app_id,
         trace_id=trace_id,
-        endpoint=endpoint,
+        endpoint=None,
+        in_maintenance=in_maintenance,
     )
     config.last_run_at = checked_at
+    if not in_maintenance:
+        await process_check_outcome(
+            session, endpoint, config, outcome, checked_at, settings=settings, project=project
+        )
+    endpoint.last_status_code = outcome.status_code
+    endpoint.last_latency_ms = outcome.total_ms
+    endpoint.last_checked_at = checked_at
     await session.flush()
-
-    # Phase 4 incident state machine attaches here when available.
-    try:
-        from apimon.incidents.engine import process_check_outcome
-    except ModuleNotFoundError as exc:
-        if (exc.name or "").startswith("apimon.incidents"):
-            process_check_outcome = None  # type: ignore[assignment]
-        else:
-            raise
-    if process_check_outcome is not None:
-        await process_check_outcome(session, endpoint, config, outcome, checked_at)
     return outcome, result
 
 

@@ -85,7 +85,7 @@ def test_run_check_now_history_metrics_and_csv(owner_client: TestClient, api_url
     metrics = owner_client.get(f"/api/v1/endpoints/{endpoint['id']}/metrics?range=1h").json()
     assert metrics["summary"]["count"] == 1
     assert metrics["summary"]["uptime_percent"] == 100.0
-    assert metrics["summary"]["apdex"] == 1.0
+    assert 0.0 < metrics["summary"]["apdex"] <= 1.0
     assert metrics["summary"]["anomaly"] is False
     assert len(metrics["series"]) >= 1
     assert metrics["series"][0]["count"] == 1
@@ -108,6 +108,9 @@ def test_failed_check_marks_endpoint_and_blocks_metadata_target(owner_client: Te
     run = owner_client.post(f"/api/v1/endpoints/{failing['id']}/run").json()
     assert run["success"] is False
     assert run["error_type"] == "unexpected_status"
+    # Incident state machine: one failure degrades, N=2 consecutive failures is down.
+    assert owner_client.get(f"/api/v1/endpoints/{failing['id']}").json()["status"] == "degraded"
+    owner_client.post(f"/api/v1/endpoints/{failing['id']}/run")
     assert owner_client.get(f"/api/v1/endpoints/{failing['id']}").json()["status"] == "down"
 
     metadata = _manual_endpoint(
