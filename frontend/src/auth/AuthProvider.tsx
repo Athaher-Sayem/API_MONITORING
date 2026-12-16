@@ -20,14 +20,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     try {
-      const setupStatus = await api<{ needs_setup: boolean }>("/auth/setup-status", { auth: false });
+      const setupStatus = await api<{ needs_setup: boolean; demo_mode?: boolean }>("/auth/setup-status", { auth: false });
       if (setupStatus.needs_setup) {
         setNeedsSetup(true);
         setUser(null);
         return;
       }
       setNeedsSetup(false);
-      const me = await api<{ user: User; csrf_token: string }>("/auth/me");
+      const me = setupStatus.demo_mode
+        ? await api<{ user: User; csrf_token: string }>("/auth/demo-login", { method: "POST", body: {}, auth: false })
+        : await api<{ user: User; csrf_token: string }>("/auth/me");
       setCsrfToken(me.csrf_token);
       setUser(me.user);
     } catch {

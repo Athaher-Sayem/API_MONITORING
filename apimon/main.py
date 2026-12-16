@@ -40,6 +40,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.engine = engine
         app.state.session_factory = session_factory
         app.state.secret_box = SecretBox.from_settings(settings)
+        if settings.demo_mode:
+            from apimon.demo import ensure_demo_seeded
+
+            await ensure_demo_seeded(session_factory, settings, app.state.secret_box)
         runtime = None
         if settings.enable_background:
             from apimon.runtime import Runtime

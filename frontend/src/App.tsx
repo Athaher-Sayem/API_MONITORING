@@ -1,58 +1,71 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Loader2, LogOut } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useState } from "react";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "./auth/AuthProvider";
-import { Logo } from "./components/Logo";
-import { ThemeToggle } from "./components/ThemeToggle";
+import { Layout } from "./components/Layout";
+import { ToastProvider } from "./components/Toast";
+import { AppProvider, useApp } from "./lib/app-context";
+import { AlertsPage } from "./pages/AlertsPage";
 import { AuthPage } from "./pages/AuthPage";
+import { EndpointDetailPage } from "./pages/EndpointDetailPage";
+import { EndpointsPage } from "./pages/EndpointsPage";
+import { IncidentDetailPage } from "./pages/IncidentDetailPage";
+import { IncidentsPage } from "./pages/IncidentsPage";
+import { MaintenancePage } from "./pages/MaintenancePage";
+import { OnboardingPage } from "./pages/OnboardingPage";
+import { OverviewPage } from "./pages/OverviewPage";
+import { PublicStatusPage } from "./pages/PublicStatusPage";
+import { RealTrafficPage } from "./pages/RealTrafficPage";
+import { ReportsPage } from "./pages/ReportsPage";
+import { SettingsPage } from "./pages/SettingsPage";
 
-function AuthenticatedHome() {
-  const { user, logout } = useAuth();
+function FullPageLoader() {
   return (
-    <div className="min-h-screen bg-background">
-      <header className="flex h-14 items-center justify-between border-b border-border bg-surface/80 px-5 backdrop-blur">
-        <Logo />
-        <div className="flex items-center gap-2">
-          <ThemeToggle compact />
-          <button
-            type="button"
-            onClick={() => void logout()}
-            className="inline-flex h-8 items-center gap-2 rounded-lg px-2.5 text-xs font-medium text-muted transition-colors hover:bg-elevated hover:text-foreground"
-          >
-            <LogOut size={14} aria-hidden="true" />
-            Sign out
-          </button>
-        </div>
-      </header>
-      <main className="mx-auto flex max-w-3xl flex-col items-start gap-4 px-6 py-16">
-        <span className="rounded-full border border-success/30 bg-success/10 px-3 py-1 text-xs font-medium text-success">Workspace ready</span>
-        <h1 className="text-3xl font-semibold tracking-tight">Welcome, {user?.name}</h1>
-        <p className="max-w-xl text-sm leading-relaxed text-muted">
-          Your APIMon server is running. The full monitoring workspace is available from the dashboard navigation.
-        </p>
-        <div className="mt-2 flex gap-3">
-          <a
-            href="/api/docs"
-            className="inline-flex h-9 items-center rounded-lg border border-border bg-surface px-3.5 text-sm font-medium transition-colors hover:border-border-strong"
-          >
-            Open API docs
-          </a>
-        </div>
-      </main>
+    <div className="flex min-h-screen items-center justify-center bg-background text-muted">
+      <Loader2 size={20} className="animate-spin" aria-label="Loading APIMon" />
     </div>
+  );
+}
+
+function AuthenticatedApp() {
+  const { projects, loadingProjects } = useApp();
+  const location = useLocation();
+  if (loadingProjects) return <FullPageLoader />;
+  if (projects.length === 0 || location.pathname === "/onboarding") {
+    return <OnboardingPage />;
+  }
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<Navigate to="/overview" replace />} />
+        <Route path="/overview" element={<OverviewPage />} />
+        <Route path="/endpoints" element={<EndpointsPage />} />
+        <Route path="/endpoints/:endpointId" element={<EndpointDetailPage />} />
+        <Route path="/incidents" element={<IncidentsPage />} />
+        <Route path="/incidents/:incidentId" element={<IncidentDetailPage />} />
+        <Route path="/real-traffic" element={<RealTrafficPage />} />
+        <Route path="/alerts" element={<AlertsPage />} />
+        <Route path="/maintenance" element={<MaintenancePage />} />
+        <Route path="/reports" element={<ReportsPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="*" element={<Navigate to="/overview" replace />} />
+      </Route>
+    </Routes>
   );
 }
 
 function AuthGate() {
   const { user, loading } = useAuth();
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background text-muted">
-        <Loader2 size={20} className="animate-spin" aria-label="Loading APIMon" />
-      </div>
-    );
-  }
-  return user ? <AuthenticatedHome /> : <AuthPage />;
+  if (loading) return <FullPageLoader />;
+  if (!user) return <AuthPage />;
+  return (
+    <ToastProvider>
+      <AppProvider>
+        <AuthenticatedApp />
+      </AppProvider>
+    </ToastProvider>
+  );
 }
 
 export default function App() {
@@ -60,15 +73,20 @@ export default function App() {
     () =>
       new QueryClient({
         defaultOptions: {
-          queries: { retry: 1, refetchOnWindowFocus: false, staleTime: 15_000 },
+          queries: { retry: 1, refetchOnWindowFocus: false, staleTime: 10_000 },
         },
       }),
   );
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <AuthGate />
-      </AuthProvider>
+      <BrowserRouter>
+        <AuthProvider>
+          <Routes>
+            <Route path="/status/:projectId" element={<PublicStatusPage />} />
+            <Route path="*" element={<AuthGate />} />
+          </Routes>
+        </AuthProvider>
+      </BrowserRouter>
     </QueryClientProvider>
   );
 }

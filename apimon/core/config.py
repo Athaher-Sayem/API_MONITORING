@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     session_cookie: str = "apimon_session"
     session_ttl_hours: int = 168
     enable_background: bool = True
+    demo_mode: bool = False
     test_mode: bool = False
     trial_days: int = 14
     cors_origins: list[str] = Field(default_factory=list)

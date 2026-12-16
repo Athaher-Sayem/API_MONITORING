@@ -8,13 +8,13 @@ def test_health_and_docs_available(client: TestClient):
 
 
 def test_setup_locks_after_first_owner(client: TestClient):
-    assert client.get("/api/v1/auth/setup-status").json() == {"needs_setup": True}
+    assert client.get("/api/v1/auth/setup-status").json() == {"needs_setup": True, "demo_mode": False}
     payload = {"name": "Owner", "email": "owner@example.com", "password": "correct horse battery"}
     first = client.post("/api/v1/auth/setup", json=payload)
     assert first.status_code == 201
     assert first.json()["user"]["role"] == "owner"
     assert first.json()["csrf_token"]
-    assert client.get("/api/v1/auth/setup-status").json() == {"needs_setup": False}
+    assert client.get("/api/v1/auth/setup-status").json() == {"needs_setup": False, "demo_mode": False}
     second = client.post(
         "/api/v1/auth/setup",
         json={"name": "Other", "email": "other@example.com", "password": "correct horse battery"},
