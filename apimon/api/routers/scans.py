@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -65,13 +65,18 @@ async def list_diffs(
 async def approve_diff(
     scan_id: UUID,
     diff_id: UUID,
+    request: Request,
     ctx: AuthContext = Depends(require_min_role(Role.ADMIN)),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
+    from apimon.core.licensing import enforce_limit
+
     scan, project = await _load_scan(db, scan_id)
     diff = (await db.execute(select(ScanDiff).where(ScanDiff.id == diff_id, ScanDiff.scan_run_id == scan_id))).scalar_one_or_none()
     if diff is None:
         raise NotFoundError("Scan diff", diff_id)
+    if diff.status == "pending" and diff.change_type == "added":
+        await enforce_limit(db, request.app.state.settings, "endpoints", additional=1)
     await approve_diffs(db, project, [diff])
     await db.commit()
     return serialize_diff(diff)
@@ -97,11 +102,17 @@ async def reject_diff(
 async def approve_scan_diffs(
     scan_id: UUID,
     payload: BulkDecisionRequest,
+    request: Request,
     _ctx: AuthContext = Depends(require_min_role(Role.ADMIN)),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
+    from apimon.core.licensing import enforce_limit
+
     _, project = await _load_scan(db, scan_id)
     diffs = await _load_diffs(db, scan_id, payload.diff_ids)
+    additions = sum(1 for diff in diffs if diff.status == "pending" and diff.change_type == "added")
+    if additions:
+        await enforce_limit(db, request.app.state.settings, "endpoints", additional=additions)
     counts = await approve_diffs(db, project, diffs)
     await db.commit()
     return {**counts, "items": [serialize_diff(d) for d in diffs]}

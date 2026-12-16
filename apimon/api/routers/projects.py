@@ -169,6 +169,9 @@ async def create_project(
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     settings = request.app.state.settings
+    from apimon.core.licensing import enforce_limit
+
+    await enforce_limit(db, settings, "projects")
     if payload.repo_url:
         validate_source_ref_for_api(payload.repo_url, settings)
     _validate_http_url(payload.base_url, "base_url")

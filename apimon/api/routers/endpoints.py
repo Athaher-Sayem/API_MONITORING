@@ -202,6 +202,9 @@ async def create_manual_endpoint(
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     project = await get_project_or_404(db, project_id)
+    from apimon.core.licensing import enforce_limit
+
+    await enforce_limit(db, request.app.state.settings, "endpoints")
     data = {
         "method": payload.method,
         "path": payload.path,

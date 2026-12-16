@@ -137,7 +137,9 @@ async def _get_or_create_realtime_endpoint(
     return endpoint
 
 
-async def _upsert_sdk_client(session: AsyncSession, project_id: UUID, payload: BatchPayload, now: datetime) -> SdkClient:
+async def _upsert_sdk_client(
+    session: AsyncSession, project_id: UUID, payload: BatchPayload, now: datetime, settings: Settings
+) -> SdkClient:
     info = payload.client
     client = (
         await session.execute(
@@ -149,6 +151,9 @@ async def _upsert_sdk_client(session: AsyncSession, project_id: UUID, payload: B
         )
     ).scalar_one_or_none()
     if client is None:
+        from apimon.core.licensing import enforce_limit
+
+        await enforce_limit(session, settings, "sdk_apps")
         client = SdkClient(project_id=project_id, name=info.app_name, language=info.language, last_seen_at=now)
         session.add(client)
     client.framework = info.framework or client.framework
@@ -181,7 +186,7 @@ async def process_sdk_batch(
             "duplicate": True,
             "sdk_client_id": None,
         }
-    client = await _upsert_sdk_client(session, project.id, payload, now)
+    client = await _upsert_sdk_client(session, project.id, payload, now, settings)
 
     existing_endpoints = list(
         (await session.execute(select(Endpoint).where(Endpoint.project_id == project.id))).scalars().all()
