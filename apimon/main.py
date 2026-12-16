@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from apimon import __version__
-from apimon.core.branding import DEFAULT_ACCENT, DEFAULT_ACCENT_2, PRODUCT_NAME, PRODUCT_TAGLINE
+from apimon.core.branding import PRODUCT_NAME
 from apimon.core.config import Settings, get_settings
 from apimon.core.errors import AppError, NotFoundError, error_envelope
 from apimon.core.logging import configure_logging
@@ -160,17 +160,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
 
 async def get_public_branding(request: Request) -> dict:
-    """Branding endpoint; extended with white-label overrides in Phase 7."""
-    return {
-        "product_name": PRODUCT_NAME,
-        "tagline": PRODUCT_TAGLINE,
-        "accent": DEFAULT_ACCENT,
-        "accent_2": DEFAULT_ACCENT_2,
-        "powered_by": True,
-        "logo_url": None,
-        "favicon_url": None,
-        "license_status": None,
-    }
+    """Public branding including white-label overrides and live license status."""
+    from apimon.core.branding_service import build_branding_payload, fallback_branding_payload
+
+    session_factory = getattr(request.app.state, "session_factory", None)
+    if session_factory is None:
+        return fallback_branding_payload()
+    try:
+        async with session_factory() as session:
+            return await build_branding_payload(session, request.app.state.settings)
+    except Exception:
+        return fallback_branding_payload()
 
 
 def _register_feature_routers(app: FastAPI) -> None:

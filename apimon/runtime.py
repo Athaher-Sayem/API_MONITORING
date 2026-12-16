@@ -68,10 +68,12 @@ class Runtime:
     async def _retention_loop(self) -> None:
         while not self.stop_event.is_set():
             try:
+                from apimon.core.licensing import effective_retention_policy
                 from apimon.db.repositories import SettingRepository
 
                 async with self.session_factory() as session:
                     policy = await SettingRepository(session).get("retention", DEFAULT_RETENTION)
+                    policy = await effective_retention_policy(session, self.settings, policy)
                     await prune_retention(session, policy, now=utcnow())
                     await session.commit()
             except asyncio.CancelledError:
