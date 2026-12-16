@@ -27,3 +27,47 @@ def test_cli_help_lists_commands():
     assert "start" in result.output
     assert "status" in result.output
     assert "doctor" in result.output
+    assert "init" in result.output
+    assert "scan" in result.output
+
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures" / "scanner"
+
+
+def test_init_scans_repository_and_scan_rescans(tmp_path: Path):
+    data_dir = tmp_path / "apimon-data"
+    fixture = str(FIXTURES / "express")
+    result = runner.invoke(
+        app,
+        [
+            "init",
+            fixture,
+            "--data-dir",
+            str(data_dir),
+            "--name",
+            "Orders CLI",
+            "--base-url",
+            "http://localhost:9000",
+            "--non-interactive",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert "Endpoints discovered: 4" in result.output
+    assert "express" in result.output.lower()
+    assert "http://localhost:9000" in result.output
+
+    status = runner.invoke(app, ["status", "--data-dir", str(data_dir)])
+    assert status.exit_code == 0, status.output
+    assert "Projects:   1" in status.output
+    assert "Endpoints:  4" in status.output
+
+    rescan = runner.invoke(app, ["scan", "--data-dir", str(data_dir), "--non-interactive"])
+    assert rescan.exit_code == 0, rescan.output
+    assert "Endpoints discovered: 4" in rescan.output
+    assert "Pending changes:     0" in rescan.output
+
+
+def test_scan_without_project_fails_cleanly(tmp_path: Path):
+    result = runner.invoke(app, ["scan", "--data-dir", str(tmp_path), "--non-interactive"])
+    assert result.exit_code != 0
+    assert "no project" in result.output.lower()

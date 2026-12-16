@@ -32,6 +32,7 @@ class Project(UUIDMixin, TimestampMixin, SoftDeleteMixin, Base):
     auth_type: Mapped[str] = mapped_column(String(20), default="none", nullable=False)
     auth_config_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
     github_token_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
+    webhook_secret_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
 

@@ -171,6 +171,7 @@ def _register_feature_routers(app: FastAPI) -> None:
     optional = [
         ("apimon.api.routers.projects", "router"),
         ("apimon.api.routers.scans", "router"),
+        ("apimon.api.routers.webhooks", "router"),
         ("apimon.api.routers.endpoints", "router"),
         ("apimon.api.routers.metrics", "router"),
         ("apimon.api.routers.incidents", "router"),
