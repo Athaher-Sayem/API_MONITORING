@@ -156,7 +156,7 @@ export function ReportsPage() {
           </Card>
 
           <Card className="max-w-3xl">
-            <CardHeader title={<span className="inline-flex items-center gap-2"><Mail size={14} className="text-primary" /> Scheduled email report</span>} description="Choose how often the digest should be emailed. Scheduled reports use your connected SMTP channel recipients below." />
+            <CardHeader title={<span className="inline-flex items-center gap-2"><Mail size={14} className="text-primary" /> Scheduled email report</span>} description="Choose how often the digest should be emailed. Digests are sent through the first enabled email channel in Alerts, using the recipients below; the first one sends after one full period." />
             <form onSubmit={saveSchedule} className="space-y-4 px-5 pb-5">
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Frequency"><Select value={schedule.frequency} onChange={(event) => setSchedule({ ...schedule, frequency: event.target.value as ReportSchedule["frequency"] })}><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></Select></Field>
@@ -164,7 +164,7 @@ export function ReportsPage() {
               </div>
               <label className="flex items-center gap-3 text-sm"><Switch checked={schedule.is_enabled} onCheckedChange={(checked) => setSchedule({ ...schedule, is_enabled: checked })} label="Enable scheduled report" /> Enable scheduled report</label>
               <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
-                <p className="flex items-center gap-1.5 text-[11px] text-muted"><ShieldCheck size={13} /> Schedule configuration is stored per project.</p>
+                <p className="flex items-center gap-1.5 text-[11px] text-muted"><ShieldCheck size={13} /> Sent via your enabled SMTP email channel after each period.</p>
                 <Button type="submit" variant="primary" size="sm" loading={savingSchedule}>Save schedule</Button>
               </div>
             </form>

@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   backend:
     runs-on: ubuntu-latest
@@ -14,7 +17,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -e ".[dev]"
-      - run: ruff check apimon tests
+      - run: ruff check apimon tests sdks/python tools/license-gen
       - run: mypy apimon
       - run: pytest --cov=apimon --cov-report=term-missing
 
@@ -35,9 +38,25 @@ jobs:
       - run: npm test -- --run
       - run: npm run build
 
-  package:
+  sdk-node:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --test sdks/node/test/sdk.test.js
+
+  docker:
     runs-on: ubuntu-latest
     needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t apimon:ci .
+
+  package:
+    runs-on: ubuntu-latest
+    needs: [backend, frontend, sdk-node]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -47,5 +66,26 @@ jobs:
         with:
           node-version: "22"
       - run: pip install build
-      - run: python scripts/build_frontend.py || true
+      - run: python scripts/build_frontend.py
       - run: python -m build
+      - name: Verify wheel bundles the dashboard
+        run: |
+          python - <<'PY'
+          import glob, zipfile
+          wheel = glob.glob("dist/*.whl")[0]
+          names = zipfile.ZipFile(wheel).namelist()
+          assert "apimon/web/index.html" in names, "frontend missing from wheel"
+          assert not any(n.startswith("tools/") for n in names), "private tools must not ship"
+          assert not any(n.startswith("sdks/") for n in names), "SDKs ship separately"
+          print("wheel OK:", wheel, len(names), "files")
+          PY
+      - name: Smoke install wheel without Node on PATH
+        run: |
+          python -m venv /tmp/apimon-smoke
+          /tmp/apimon-smoke/bin/pip install dist/*.whl
+          PATH="/tmp/apimon-smoke/bin:/usr/bin:/bin" /tmp/apimon-smoke/bin/apimon version
+          PATH="/tmp/apimon-smoke/bin:/usr/bin:/bin" /tmp/apimon-smoke/bin/python -c "from apimon.main import create_app; app=create_app(); print('import ok')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apimon-dist
+          path: dist/*

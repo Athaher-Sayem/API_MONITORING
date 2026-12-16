@@ -4,6 +4,7 @@ import asyncio
 import os
 import socket
 import sys
+from datetime import UTC
 from pathlib import Path
 
 import typer
@@ -448,3 +449,222 @@ def doctor(data_dir: Path | None = typer.Option(None, "--data-dir", help="Data d
         failed = failed or (not ok and name in {"Python", "Data directory", "Database"})
     if failed:
         raise typer.Exit(code=1)
+
+
+@app.command()
+def backup(
+    output: Path | None = typer.Option(None, "--output", "-o", help="Backup file path (default: <data-dir>/backups/apimon-YYYYMMDD-HHMMSS.db)."),
+    data_dir: Path | None = typer.Option(None, "--data-dir", help="Data directory."),
+) -> None:
+    """Create a consistent online backup of the SQLite database."""
+    import sqlite3
+    from datetime import datetime
+
+    from apimon.core.errors import AppError
+    from apimon.core.licensing import get_license_info
+    from apimon.db.engine import create_engine_and_session, init_db
+
+    settings = _resolve_settings(data_dir)
+    settings.ensure_dirs()
+
+    async def _prepare():  # type: ignore[no-untyped-def]
+        engine, session_factory = create_engine_and_session(settings)
+        if engine.url.get_backend_name() != "sqlite":
+            await engine.dispose()
+            raise AppError("backup_not_supported", "Backup is available for SQLite databases. For PostgreSQL use pg_dump.", status_code=400)
+        await init_db(engine)
+        database_path = str(engine.url.database)
+        async with session_factory() as session:
+            info = await get_license_info(session, settings)
+            await session.commit()
+        await engine.dispose()
+        return database_path, info
+
+    try:
+        db_path, _info = asyncio.run(_prepare())
+    except AppError as exc:
+        typer.echo(exc.message, err=True)
+        raise typer.Exit(code=1) from exc
+    destination = output or (settings.data_dir / "backups" / f"apimon-{datetime.now(UTC).strftime('%Y%m%d-%H%M%S')}.db")
+    destination = destination.expanduser().resolve()
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    source = sqlite3.connect(db_path)
+    target = sqlite3.connect(str(destination))
+    try:
+        source.backup(target)
+    finally:
+        target.close()
+        source.close()
+    size_kb = destination.stat().st_size / 1024.0
+    typer.echo(f"Backup written to {destination} ({size_kb:.1f} KB)")
+    typer.echo("Store backups securely: they contain encrypted secrets and monitoring history.")
+
+
+@app.command("export")
+def export_command(
+    project_ref: str | None = typer.Argument(None, help="Project name or ID (optional when only one project exists)."),
+    output: Path | None = typer.Option(None, "--output", "-o", help="Output file path."),
+    fmt: str = typer.Option("json", "--format", "-f", help="Export format: json or csv."),
+    data_dir: Path | None = typer.Option(None, "--data-dir", help="Data directory."),
+) -> None:
+    """Export the API catalog (no secrets) as JSON or CSV."""
+    import csv
+    import io
+    import json
+    from uuid import UUID
+
+    from sqlalchemy import select
+
+    from apimon.core.errors import AppError
+    from apimon.core.time import isoformat, utcnow
+    from apimon.db.engine import create_engine_and_session, init_db
+    from apimon.db.models import Endpoint, EndpointConfig, Group, Project, Service
+
+    fmt = fmt.lower().strip()
+    if fmt not in {"json", "csv"}:
+        typer.echo("Format must be 'json' or 'csv'", err=True)
+        raise typer.Exit(code=1)
+    settings = _resolve_settings(data_dir)
+
+    async def _collect() -> tuple[dict, list[dict]]:
+        engine, session_factory = create_engine_and_session(settings)
+        await init_db(engine)
+        try:
+            async with session_factory() as session:
+                row: Project | None = None
+                if project_ref:
+                    rows: list[Project] = []
+                    try:
+                        identifier = UUID(project_ref)
+                    except ValueError:
+                        rows = list((await session.execute(select(Project).where(Project.name == project_ref, Project.deleted_at.is_(None)))).scalars().all())
+                    else:
+                        candidate = await session.get(Project, identifier)
+                        if candidate is not None and candidate.deleted_at is None:
+                            rows = [candidate]
+                    if len(rows) != 1:
+                        raise AppError("project_not_found", "No unique project matched that ID or name", status_code=404)
+                    row = rows[0]
+                else:
+                    rows = list((await session.execute(select(Project).where(Project.deleted_at.is_(None)))).scalars().all())
+                    if not rows:
+                        raise AppError("no_project", "No project found to export", status_code=404)
+                    if len(rows) > 1:
+                        raise AppError("multiple_projects", "Multiple projects exist. Pass a project name or ID.", status_code=400)
+                    row = rows[0]
+                endpoint_rows = (
+                    await session.execute(
+                        select(Endpoint, EndpointConfig, Service.name, Group.name)
+                        .join(EndpointConfig, EndpointConfig.endpoint_id == Endpoint.id, isouter=True)
+                        .join(Service, Service.id == Endpoint.service_id, isouter=True)
+                        .join(Group, Group.id == Endpoint.group_id, isouter=True)
+                        .where(Endpoint.project_id == row.id, Endpoint.deleted_at.is_(None))
+                        .order_by(Endpoint.path.asc(), Endpoint.method.asc())
+                    )
+                ).all()
+                items = []
+                for endpoint, config, service_name, group_name in endpoint_rows:
+                    items.append(
+                        {
+                            "id": str(endpoint.id),
+                            "method": endpoint.method,
+                            "path": endpoint.path,
+                            "name": endpoint.name,
+                            "description": endpoint.description,
+                            "service": service_name,
+                            "group": group_name,
+                            "framework": endpoint.framework,
+                            "confidence": endpoint.confidence,
+                            "source_origin": endpoint.source_origin,
+                            "is_manual": endpoint.is_manual,
+                            "is_paused": config.is_paused if config else endpoint.method not in {"GET", "HEAD"},
+                            "interval_s": config.interval_s if config else None,
+                            "timeout_s": config.timeout_s if config else None,
+                            "expected_status": config.expected_status if config else None,
+                            "assertions": config.assertions if config else [],
+                            "max_latency_ms": config.max_latency_ms if config else None,
+                            "follow_redirects": config.follow_redirects if config else False,
+                            "related_tables": endpoint.related_tables,
+                            "parameters": endpoint.parameters,
+                        }
+                    )
+                project_data = {
+                    "name": row.name,
+                    "repo_url": row.repo_url,
+                    "base_url": row.base_url,
+                    "default_branch": row.default_branch,
+                    "exported_at": isoformat(utcnow()),
+                }
+                return project_data, items
+        finally:
+            await engine.dispose()
+
+    try:
+        project_data, items = asyncio.run(_collect())
+    except AppError as exc:
+        typer.echo(exc.message, err=True)
+        raise typer.Exit(code=1) from exc
+    safe_name = "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in project_data["name"]).strip("-") or "project"
+    destination = output or Path(f"apimon-export-{safe_name}.{fmt}")
+    destination = destination.expanduser().resolve()
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if fmt == "json":
+        destination.write_text(json.dumps({"project": project_data, "endpoints": items}, indent=2, default=str), encoding="utf-8")
+    else:
+        buffer = io.StringIO(newline="")
+        fieldnames = ["method", "path", "name", "service", "group", "framework", "confidence", "source_origin", "is_paused", "interval_s", "timeout_s", "expected_status", "max_latency_ms"]
+        writer = csv.DictWriter(buffer, fieldnames=fieldnames, extrasaction="ignore", lineterminator="\n")
+        writer.writeheader()
+        for item in items:
+            row = dict(item)
+            row["expected_status"] = ",".join(str(code) for code in (item.get("expected_status") or []))
+            writer.writerow(row)
+        destination.write_text(buffer.getvalue(), encoding="utf-8")
+    typer.echo(f"Exported {len(items)} endpoint(s) to {destination}")
+
+
+license_app = typer.Typer(help="Manage offline license keys.")
+app.add_typer(license_app, name="license")
+
+
+@license_app.command("install")
+def license_install(
+    key: str = typer.Argument(..., help="Signed license key string."),
+    data_dir: Path | None = typer.Option(None, "--data-dir", help="Data directory."),
+) -> None:
+    """Install and verify a signed license key offline."""
+    from apimon.core.errors import AppError
+    from apimon.core.licensing import install_license_key
+    from apimon.core.security.crypto import SecretBox
+    from apimon.db.engine import create_engine_and_session, init_db
+
+    settings = _resolve_settings(data_dir)
+    settings.ensure_dirs()
+
+    async def _install():  # type: ignore[no-untyped-def]
+        engine, session_factory = create_engine_and_session(settings)
+        await init_db(engine)
+        try:
+            async with session_factory() as session:
+                box = SecretBox.from_settings(settings)
+                info = await install_license_key(session, settings, key, box)
+                await session.commit()
+                return info
+        finally:
+            await engine.dispose()
+
+    try:
+        info = asyncio.run(_install())
+    except AppError as exc:
+        typer.echo(f"License was not installed: {exc.message}", err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo("License installed successfully.")
+    typer.echo(f"Plan:     {info.plan}")
+    typer.echo(f"Customer: {info.customer_name or '—'}")
+    limits = info.limits
+    projects_label = "unlimited" if limits["max_projects"] < 0 else str(limits["max_projects"])
+    endpoints_label = "unlimited" if limits["max_endpoints"] < 0 else str(limits["max_endpoints"])
+    sdk_apps_label = "unlimited" if limits["max_sdk_apps"] < 0 else str(limits["max_sdk_apps"])
+    typer.echo(
+        f"Limits:   projects={projects_label}, endpoints={endpoints_label}, sdk_apps={sdk_apps_label}, retention_days={limits['retention_days']}"
+    )

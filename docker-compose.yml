@@ -1,0 +1,21 @@
+services:
+  apimon:
+    build:
+      context: .
+    image: apimon:latest
+    container_name: apimon
+    ports:
+      - "8000:8000"
+    environment:
+      APIMON_DATA_DIR: /data
+      APIMON_BASE_URL: ${APIMON_BASE_URL:-http://localhost:8000}
+      # Optional: point at PostgreSQL with docker-compose.postgres.yml instead of SQLite.
+      # DATABASE_URL: postgresql+asyncpg://apimon:apimon@postgres:5432/apimon
+      # APIMON_LICENSE_PUBLIC_KEY: <base64 Ed25519 public key>
+      # APIMON_SECRET_KEY: <fernet key>   # auto-generated key file is used when omitted
+    volumes:
+      - apimon_data:/data
+    restart: unless-stopped
+
+volumes:
+  apimon_data:

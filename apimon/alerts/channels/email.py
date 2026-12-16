@@ -59,6 +59,15 @@ def _send_sync(config: dict[str, Any], subject: str, text_body: str, html_body: 
                 pass
 
 
+async def send_email_message(config: dict[str, Any], subject: str, text_body: str, html_body: str) -> DeliveryResult:
+    """Send a pre-rendered email (used for scheduled report digests)."""
+    try:
+        await asyncio.to_thread(_send_sync, config, subject, text_body, html_body)
+        return DeliveryResult(success=True, response_status=250)
+    except Exception as exc:
+        return DeliveryResult(success=False, error=_safe_error(exc, str(config.get("password") or "")))
+
+
 class EmailChannel(AlertChannel):
     channel_type = "email"
 
@@ -72,11 +81,7 @@ class EmailChannel(AlertChannel):
         product_name: str = "APIMon",
     ) -> DeliveryResult:
         subject, text_body, html_body = render_alert_email(payload, product_name=product_name)
-        try:
-            await asyncio.to_thread(_send_sync, config, subject, text_body, html_body)
-            return DeliveryResult(success=True, response_status=250)
-        except Exception as exc:
-            return DeliveryResult(success=False, error=_safe_error(exc, str(config.get("password") or "")))
+        return await send_email_message(config, subject, text_body, html_body)
 
     async def send_test(
         self,

@@ -11,9 +11,10 @@ test.describe("APIMon demo workspace", () => {
   });
 
   test("overview shows KPIs, charts, and theme toggle persists", async ({ page }) => {
-    await expect(page.getByText("Northwind Commerce API").first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
     await expect(page.getByText("Partial degradation").first()).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Slowest endpoints" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Slowest endpoints", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Recent incidents", exact: true })).toBeVisible();
     const before = await page.locator("html").getAttribute("data-theme");
     const toggle = page.getByRole("button", { name: /theme.*switch theme/i }).first();
     await toggle.click();
@@ -27,8 +28,8 @@ test.describe("APIMon demo workspace", () => {
   test("command palette navigates to endpoints and endpoint detail shows tabs", async ({ page }) => {
     await page.getByRole("button", { name: /search endpoints, incidents, settings/i }).click();
     await page.getByPlaceholder("Type a command or search…").fill("endpoints");
-    await page.getByRole("option", { name: /page Endpoints/i }).click();
-    await expect(page.getByRole("heading", { name: "Endpoints" })).toBeVisible();
+    await page.locator("[cmdk-item]").filter({ hasText: "Endpoints" }).first().click();
+    await expect(page.getByRole("heading", { name: "Endpoints", exact: true })).toBeVisible();
     await expect(page.getByText("60 endpoints in the API catalog").first()).toBeVisible();
     const firstEndpoint = page.locator('a[href^="/endpoints/"]').first();
     await firstEndpoint.click();
@@ -76,6 +77,7 @@ test.describe("APIMon demo workspace", () => {
     await page.getByRole("tab", { name: "License" }).click();
     await expect(page.getByText("Trial", { exact: true }).first()).toBeVisible();
     await page.goto("/real-traffic");
-    await expect(page.getByRole("heading", { name: "Real Traffic" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Real Traffic", exact: true })).toBeVisible();
+    await expect(page.getByText("Install the SDK in your app")).toBeVisible();
   });
 });
