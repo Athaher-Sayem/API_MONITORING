@@ -1,0 +1,45 @@
+openapi: 3.0.3
+info:
+  title: Payments API
+  version: 1.0.0
+servers:
+  - url: https://api.acme.test
+paths:
+  /payments:
+    get:
+      summary: List payments
+      tags: [payments]
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer }
+      responses:
+        "200":
+          description: OK
+    post:
+      summary: Create payment
+      tags: [payments]
+      security:
+        - bearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                amount: { type: number }
+      responses:
+        "201":
+          description: Created
+  /payments/{payment_id}:
+    get:
+      summary: Get a payment
+      tags: [payments]
+      parameters:
+        - name: payment_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: OK

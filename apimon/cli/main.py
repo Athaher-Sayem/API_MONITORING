@@ -80,6 +80,245 @@ def start(
     )
 
 
+def _derive_name(source: str) -> str:
+    cleaned = source.rstrip("/\\").replace("\\", "/")
+    if "github.com/" in cleaned:
+        parts = [p for p in cleaned.split("github.com/", 1)[1].split("/") if p]
+        if len(parts) >= 2:
+            return parts[1].removesuffix(".git")
+    name = cleaned.rsplit("/", 1)[-1].removesuffix(".git").removesuffix(".zip")
+    return name or "Untitled API"
+
+
+def _print_scan_summary(project_name: str, scan, diffs, base_url: str | None) -> None:  # type: ignore[no-untyped-def]
+    stats = scan.stats or {}
+    confidence = stats.get("confidence", {})
+    stack = stats.get("stack", [])
+    pending = [d for d in diffs if d.status == "pending"]
+    typer.echo("")
+    typer.echo(f"Project:             {project_name}")
+    typer.echo(f"Stack detected:      {', '.join(stack) if stack else 'not recognized'}")
+    typer.echo(f"Endpoints discovered: {scan.endpoint_count}")
+    typer.echo(
+        "Confidence:          "
+        f"{confidence.get('high', 0)} high, {confidence.get('medium', 0)} medium, {confidence.get('low', 0)} low"
+    )
+    typer.echo(f"Pending changes:     {len(pending)}")
+    if base_url:
+        typer.echo(f"Base URL:            {base_url}")
+    for warning in (scan.warnings or [])[:5]:
+        typer.echo(f"Warning:             {warning}")
+    if pending:
+        typer.echo("Review the new, changed and removed endpoints in the dashboard before applying them.")
+    typer.echo("")
+    typer.echo("Next: run `apimon start` and open the dashboard URL to create your admin account.")
+
+
+@app.command()
+def init(
+    source: str = typer.Argument(..., help="GitHub repository URL, local folder, or ZIP archive."),
+    name: str | None = typer.Option(None, "--name", help="Project name."),
+    base_url: str | None = typer.Option(None, "--base-url", help="Running API base URL, e.g. https://api.acme.com."),
+    branch: str | None = typer.Option(None, "--branch", help="Git branch or tag to scan."),
+    token: str | None = typer.Option(None, "--token", envvar="GITHUB_TOKEN", help="GitHub personal access token."),
+    auth_type: str = typer.Option("none", "--auth-type", help="none, bearer, api_key, or basic."),
+    bearer_token: str | None = typer.Option(None, "--bearer-token", help="Bearer token for active checks."),
+    api_key: str | None = typer.Option(None, "--api-key", help="API key value for active checks."),
+    api_key_header: str = typer.Option("X-API-Key", "--api-key-header", help="Header name for API key auth."),
+    basic_username: str | None = typer.Option(None, "--basic-username", help="Basic auth username."),
+    basic_password: str | None = typer.Option(None, "--basic-password", help="Basic auth password."),
+    data_dir: Path | None = typer.Option(None, "--data-dir", help="Data directory."),
+    non_interactive: bool = typer.Option(False, "--non-interactive", "--yes", "-y", help="Do not prompt."),
+) -> None:
+    """Create a project, scan the source and build the API catalog."""
+    import asyncio
+
+    from apimon.core.errors import AppError
+    from apimon.scanner.service import perform_project_scan
+
+    settings = _resolve_settings(data_dir)
+    settings.ensure_dirs()
+
+    async def _run() -> tuple[str, object, list, str | None]:
+        from sqlalchemy import select
+
+        from apimon.core.project_auth import validate_and_encrypt_auth
+        from apimon.core.security.crypto import SecretBox
+        from apimon.core.security.tokens import generate_token
+        from apimon.db.engine import create_engine_and_session, init_db
+        from apimon.db.models import Project
+        from apimon.scanner.service import sanitize_source_ref
+
+        engine, session_factory = create_engine_and_session(settings)
+        await init_db(engine)
+        box = SecretBox.from_settings(settings)
+        try:
+            async with session_factory() as session:
+                existing = (
+                    await session.execute(
+                        select(Project).where(Project.repo_url == source, Project.deleted_at.is_(None))
+                    )
+                ).scalar_one_or_none()
+                auth_config = None
+                if auth_type == "bearer":
+                    auth_config = {"token": bearer_token}
+                elif auth_type == "api_key":
+                    auth_config = {"name": api_key_header, "value": api_key}
+                elif auth_type == "basic":
+                    auth_config = {"username": basic_username, "password": basic_password}
+                if existing is not None:
+                    project = existing
+                    if base_url:
+                        project.base_url = base_url.rstrip("/")
+                else:
+                    project = Project(
+                        name=(name or _derive_name(source)).strip() or "Untitled API",
+                        repo_url=source if source.startswith(("http://", "https://")) else sanitize_source_ref(str(Path(source).resolve())),
+                        repo_provider="github" if source.startswith("https://github.com/") else None,
+                        default_branch=branch or ("main" if source.startswith(("http://", "https://")) else None),
+                        base_url=base_url.rstrip("/") if base_url else None,
+                        auth_type=auth_type,
+                        auth_config_encrypted=validate_and_encrypt_auth(box, auth_type, auth_config) if auth_config else None,
+                        github_token_encrypted=box.encrypt(token) if token else None,
+                        webhook_secret_encrypted=box.encrypt(generate_token(24)),
+                    )
+                    session.add(project)
+                    await session.flush()
+                # Local folders are re-scanned from the explicit source argument.
+                scan, diffs = await perform_project_scan(
+                    session,
+                    project,
+                    settings,
+                    source_ref=source,
+                    branch=branch,
+                    github_token=token,
+                    secret_box=box,
+                    display_source=sanitize_source_ref(source),
+                )
+                return project.name, scan, diffs, project.base_url
+        finally:
+            await engine.dispose()
+
+    try:
+        project_name, scan, diffs, resolved_base_url = asyncio.run(_run())
+    except AppError as exc:
+        typer.echo(f"Scan failed: {exc.message}", err=True)
+        raise typer.Exit(code=1) from exc
+    except Exception as exc:
+        typer.echo(f"Scan failed: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    if not non_interactive and base_url is None and sys.stdin.isatty():
+        default_url = resolved_base_url or "http://localhost:8000"
+        answer = typer.prompt("Base URL of the running API", default=default_url)
+        if answer and answer != resolved_base_url:
+            async def _update_base() -> None:
+                from sqlalchemy import select
+
+                from apimon.db.engine import create_engine_and_session
+                from apimon.db.models import Project
+
+                engine, session_factory = create_engine_and_session(settings)
+                try:
+                    async with session_factory() as session:
+                        row = (
+                            await session.execute(
+                                select(Project).where(Project.name == project_name, Project.deleted_at.is_(None))
+                            )
+                        ).scalars().first()
+                        if row is not None:
+                            row.base_url = answer.rstrip("/")
+                            await session.commit()
+                finally:
+                    await engine.dispose()
+
+            asyncio.run(_update_base())
+            resolved_base_url = answer.rstrip("/")
+    _print_scan_summary(project_name, scan, diffs, resolved_base_url)
+
+
+@app.command()
+def scan(
+    project: str | None = typer.Argument(None, help="Project ID to re-scan (optional when only one project exists)."),
+    url: str | None = typer.Option(None, "--url", help="GitHub URL or local source to scan."),
+    branch: str | None = typer.Option(None, "--branch", help="Git branch or tag."),
+    token: str | None = typer.Option(None, "--token", envvar="GITHUB_TOKEN", help="GitHub access token."),
+    data_dir: Path | None = typer.Option(None, "--data-dir", help="Data directory."),
+    non_interactive: bool = typer.Option(False, "--non-interactive", "--yes", "-y", help="Do not prompt."),
+) -> None:
+    """Re-scan a project and show pending catalog changes."""
+    import asyncio
+    from uuid import UUID
+
+    from apimon.core.errors import AppError
+    from apimon.scanner.service import perform_project_scan
+
+    _ = non_interactive
+    settings = _resolve_settings(data_dir)
+
+    async def _run() -> tuple[str, object, list, str | None]:
+        from sqlalchemy import select
+
+        from apimon.core.security.crypto import SecretBox
+        from apimon.db.engine import create_engine_and_session, init_db
+        from apimon.db.models import Project
+
+        engine, session_factory = create_engine_and_session(settings)
+        await init_db(engine)
+        box = SecretBox.from_settings(settings)
+        try:
+            async with session_factory() as session:
+                row: Project | None = None
+                if project:
+                    try:
+                        project_uuid = UUID(project)
+                    except ValueError:
+                        rows = (
+                            await session.execute(
+                                select(Project).where(Project.name == project, Project.deleted_at.is_(None))
+                            )
+                        ).scalars().all()
+                    else:
+                        rows = [p for p in [await session.get(Project, project_uuid)] if p is not None and p.deleted_at is None]
+                    if len(rows) != 1:
+                        raise AppError("project_not_found", "No unique project matched that ID or name", status_code=404)
+                    row = rows[0]
+                else:
+                    rows = list(
+                        (await session.execute(select(Project).where(Project.deleted_at.is_(None)))).scalars().all()
+                    )
+                    if not rows:
+                        raise AppError("no_project", "No project found. Run `apimon init <source>` first.", status_code=404)
+                    if len(rows) > 1:
+                        raise AppError("multiple_projects", "Multiple projects exist. Pass a project ID or name.", status_code=400)
+                    row = rows[0]
+                source_ref = url or row.repo_url
+                if not source_ref:
+                    raise AppError("missing_source", "Project has no repository URL. Pass --url.", status_code=400)
+                scan_run, diffs = await perform_project_scan(
+                    session,
+                    row,
+                    settings,
+                    source_ref=source_ref,
+                    branch=branch,
+                    github_token=token,
+                    secret_box=box,
+                )
+                return row.name, scan_run, diffs, row.base_url
+        finally:
+            await engine.dispose()
+
+    try:
+        project_name, scan_run, diffs, resolved_base_url = asyncio.run(_run())
+    except AppError as exc:
+        typer.echo(exc.message, err=True)
+        raise typer.Exit(code=1) from exc
+    except Exception as exc:
+        typer.echo(f"Scan failed: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    _print_scan_summary(project_name, scan_run, diffs, resolved_base_url)
+
+
 @app.command()
 def status(data_dir: Path | None = typer.Option(None, "--data-dir", help="Data directory.")) -> None:
     """Show whether the local APIMon instance is initialized."""
