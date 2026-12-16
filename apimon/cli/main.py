@@ -176,7 +176,7 @@ def init(
                         name=(name or _derive_name(source)).strip() or "Untitled API",
                         repo_url=source if source.startswith(("http://", "https://")) else sanitize_source_ref(str(Path(source).resolve())),
                         repo_provider="github" if source.startswith("https://github.com/") else None,
-                        default_branch=branch or ("main" if source.startswith(("http://", "https://")) else None),
+                        default_branch=(branch or "").strip() or None,
                         base_url=base_url.rstrip("/") if base_url else None,
                         auth_type=auth_type,
                         auth_config_encrypted=validate_and_encrypt_auth(box, auth_type, auth_config) if auth_config else None,

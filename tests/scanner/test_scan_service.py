@@ -26,6 +26,7 @@ def test_project_create_never_returns_auth_secrets(owner_client: TestClient):
     )
     assert project["base_url"] == "https://api.acme.test"
     assert project["auth_configured"] is True
+    assert project["default_branch"] is None
     assert "very-secret-token" not in json.dumps(project)
     assert owner_client.get(f"/api/v1/projects/{project['id']}").status_code == 200
 

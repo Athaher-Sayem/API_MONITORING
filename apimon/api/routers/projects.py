@@ -182,7 +182,7 @@ async def create_project(
         name=(payload.name or _derive_project_name(payload.repo_url)).strip() or "Untitled API",
         repo_url=payload.repo_url.strip() if payload.repo_url else None,
         repo_provider="github" if payload.repo_url and "github.com" in payload.repo_url else None,
-        default_branch=payload.default_branch or ("main" if payload.repo_url else None),
+        default_branch=(payload.default_branch or "").strip() or None,
         base_url=payload.base_url.rstrip("/") if payload.base_url else None,
         auth_type=payload.auth_type,
         auth_config_encrypted=auth_encrypted,
