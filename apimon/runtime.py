@@ -25,17 +25,27 @@ class Runtime:
         self.scheduler: Any = None
 
     async def start(self) -> None:
-        from apimon.monitor.scheduler import Scheduler
+        if self.settings.demo_mode:
+            from apimon.demo import demo_simulator_loop
 
-        self.scheduler = Scheduler(
-            self.session_factory,
-            self.settings,
-            secret_box=self.secret_box,
-            event_bus=self.event_bus,
-        )
-        self.tasks.append(asyncio.create_task(self.scheduler.run_forever(self.stop_event), name="apimon-scheduler"))
+            self.tasks.append(
+                asyncio.create_task(
+                    demo_simulator_loop(self.session_factory, self.settings, self.event_bus, self.stop_event),
+                    name="apimon-demo-simulator",
+                )
+            )
+        else:
+            from apimon.monitor.scheduler import Scheduler
+
+            self.scheduler = Scheduler(
+                self.session_factory,
+                self.settings,
+                secret_box=self.secret_box,
+                event_bus=self.event_bus,
+            )
+            self.tasks.append(asyncio.create_task(self.scheduler.run_forever(self.stop_event), name="apimon-scheduler"))
+            self._start_optional_workers()
         self.tasks.append(asyncio.create_task(self._retention_loop(), name="apimon-retention"))
-        self._start_optional_workers()
         logger.info("Runtime started with %d background task(s)", len(self.tasks))
 
     def _start_optional_workers(self) -> None:

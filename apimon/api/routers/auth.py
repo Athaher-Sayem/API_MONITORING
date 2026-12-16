@@ -31,7 +31,7 @@ from apimon.core.security.totp import (
 )
 from apimon.core.time import isoformat, utcnow
 from apimon.db.enums import Role
-from apimon.db.models import Session
+from apimon.db.models import Session, User
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
@@ -56,7 +56,26 @@ def _set_session_cookie(response: Response, request: Request, raw_token: str) ->
 
 @router.get("/setup-status")
 async def setup_status(request: Request, db: AsyncSession = Depends(get_db)) -> dict[str, bool]:
-    return {"needs_setup": await auth_service.count_users(db) == 0}
+    demo_mode = bool(request.app.state.settings.demo_mode)
+    needs_setup = (not demo_mode) and await auth_service.count_users(db) == 0
+    return {"needs_setup": needs_setup, "demo_mode": demo_mode}
+
+
+@router.post("/demo-login")
+async def demo_login(request: Request, response: Response, db: AsyncSession = Depends(get_db)) -> dict:
+    """Local demo convenience: sign in as the seeded demo owner only when demo mode is enabled."""
+    settings = request.app.state.settings
+    if not settings.demo_mode:
+        raise ConflictError("demo_disabled", "Demo mode is not enabled on this server")
+    user = (await db.execute(select(User).where(User.email == "demo@apimon.local", User.is_active.is_(True)))).scalar_one_or_none()
+    if user is None:
+        raise AuthError("Demo workspace is not ready", code="demo_unavailable")
+    session_obj, raw_token = await auth_service.create_session(
+        db, user, ttl_hours=24, ip_address=_client_ip(request), user_agent=request.headers.get("user-agent")
+    )
+    await db.commit()
+    _set_session_cookie(response, request, raw_token)
+    return {"user": serialize_user(user), "csrf_token": session_obj.csrf_token}
 
 
 @router.post("/setup", status_code=201)

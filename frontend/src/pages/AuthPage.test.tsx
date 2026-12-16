@@ -50,7 +50,7 @@ describe("authentication flow", () => {
     await userEvent.type(screen.getByLabelText(/^password$/i), "correct horse battery");
     await userEvent.type(screen.getByLabelText(/confirm password/i), "correct horse battery");
     await userEvent.click(screen.getByRole("button", { name: /create account/i }));
-    await waitFor(() => expect(screen.getByRole("heading", { name: /welcome, owner/i })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("heading", { name: /connect your api repository/i })).toBeInTheDocument());
     expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/auth/setup"), expect.objectContaining({ method: "POST" }));
   });
 

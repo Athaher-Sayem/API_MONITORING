@@ -320,6 +320,40 @@ def scan(
 
 
 @app.command()
+def demo(
+    port: int = typer.Option(8090, "--port", help="Local port for the demo server."),
+    data_dir: Path | None = typer.Option(None, "--data-dir", help="Demo data directory (defaults to ~/.apimon/demo)."),
+    reset: bool = typer.Option(False, "--reset", help="Delete and recreate the demo dataset."),
+    no_browser: bool = typer.Option(False, "--no-browser", help="Do not open the browser automatically."),
+) -> None:
+    """Launch APIMon with a rich demo dataset and live simulated traffic."""
+    import shutil
+    import threading
+    import webbrowser
+
+    import uvicorn
+
+    demo_dir = (data_dir or (Path.home() / ".apimon" / "demo")).resolve()
+    if reset and demo_dir.exists():
+        shutil.rmtree(demo_dir)
+    demo_dir.mkdir(parents=True, exist_ok=True)
+    os.environ["APIMON_DATA_DIR"] = str(demo_dir)
+    os.environ["APIMON_DEMO_MODE"] = "1"
+    os.environ["APIMON_ENABLE_BACKGROUND"] = "1"
+    os.environ["APIMON_HOST"] = "127.0.0.1"
+    os.environ["APIMON_PORT"] = str(port)
+    os.environ["APIMON_BASE_URL"] = f"http://127.0.0.1:{port}"
+    url = f"http://127.0.0.1:{port}"
+    typer.echo(f"{PRODUCT_NAME} demo workspace")
+    typer.echo(f"Dashboard:  {url}  (auto-signs in as Demo Owner)")
+    typer.echo(f"Data dir:   {demo_dir}")
+    typer.echo("Local demo only — the demo login is enabled while this server runs. Do not expose it to the internet.")
+    if not no_browser:
+        threading.Timer(2.0, lambda: webbrowser.open(url)).start()
+    uvicorn.run("apimon.main:app", host="127.0.0.1", port=port, workers=1, log_level="warning", access_log=False)
+
+
+@app.command()
 def status(data_dir: Path | None = typer.Option(None, "--data-dir", help="Data directory.")) -> None:
     """Show whether the local APIMon instance is initialized."""
     settings = _resolve_settings(data_dir)

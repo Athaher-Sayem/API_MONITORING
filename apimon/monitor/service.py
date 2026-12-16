@@ -158,12 +158,14 @@ async def execute_check_for_endpoint(
     return outcome, result
 
 
-def _event_payload(endpoint: Endpoint, outcome: CheckOutcome, result: CheckResult) -> dict[str, Any]:
+def event_payload(endpoint: Endpoint, outcome: CheckOutcome, result: CheckResult) -> dict[str, Any]:
     return {
         "type": "check.completed",
         "endpoint_id": str(endpoint.id),
         "project_id": str(endpoint.project_id),
         "result_id": str(result.id),
+        "method": endpoint.method,
+        "path": endpoint.path,
         "status": outcome.status_code,
         "success": outcome.success,
         "health": endpoint.health_state,
@@ -205,7 +207,7 @@ async def run_endpoint_check_by_id(
         )
         await session.commit()
         if event_bus is not None:
-            await event_bus.publish(_event_payload(endpoint, outcome, result))
+            await event_bus.publish(event_payload(endpoint, outcome, result))
         return outcome, result
 
 

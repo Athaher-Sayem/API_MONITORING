@@ -35,3 +35,8 @@ following defaults apply.
 | 28 | Deleting an alert channel disables it instead of removing the row so delivery history is preserved. Deleting a rule keeps historical deliveries with a null rule reference. | Auditability and delivery history. |
 | 29 | Escalation re-notifies once per rule/channel for an ongoing critical incident after the configured number of minutes. | Meets the re-notify requirement without endless repeat paging. |
 | 30 | Delivery retries use channel-configured `max_attempts` (default 3) and exponential backoff from `backoff_seconds` (default 30s), capped at one hour. | Bounded, predictable retries. |
+| 31 | Dashboard pages are React routes served by FastAPI with prebuilt assets; the browser never needs Node. Recharts and Radix/cmdk power charts, dialogs, tabs and the command palette. | Matches the locked frontend stack. |
+| 32 | Report exports are generated server-side: CSV directly and PDF with ReportLab. | Works without Node or system libraries at runtime. |
+| 33 | Public status pages are per-project and disabled by default. The public endpoint exposes only project name, branding, service uptime bars, and incident titles/affected endpoint paths. | Safe sharing without exposing metrics, configs, or secrets. |
+| 34 | Demo mode is enabled only via `apimon demo` (or `APIMON_DEMO_MODE=1`) and binds to localhost. It seeds a 60-endpoint workspace, auto-signs in through `/auth/demo-login`, and runs a synthetic traffic simulator instead of the real scheduler. | Prospects see the full dashboard in seconds without exposing demo auth in normal deployments. |
+| 35 | New projects are seeded with default rules; scheduled report configuration is stored per project. | Onboarding and reporting need minimal setup. |

@@ -224,6 +224,21 @@ async def project_overview(
         key=lambda item: (item["error_rate"], item["error_count"]),
         reverse=True,
     )[:5]
+    stats_by_endpoint = {item["endpoint_id"]: item for item in endpoint_stats}
+    endpoint_rows = []
+    for ep_id, meta in endpoint_meta.items():
+        stats = stats_by_endpoint.get(str(ep_id), {})
+        endpoint_rows.append(
+            {
+                **meta,
+                "count": stats.get("count", 0),
+                "avg_ms": stats.get("avg_ms", 0.0),
+                "p95_ms": stats.get("p95_ms", 0.0),
+                "uptime_percent": stats.get("uptime_percent", 100.0),
+                "error_rate": stats.get("error_rate", 0.0),
+                "error_count": stats.get("error_count", 0),
+            }
+        )
 
     return {
         "range": _range_meta(range_key, start_dt, end_dt, resolution),
@@ -251,7 +266,7 @@ async def project_overview(
             "timeout": summary["timeout_count"],
             "network_error": summary["network_error_count"],
         },
-        "endpoints": list(endpoint_meta.values()),
+        "endpoints": endpoint_rows,
     }
 
 
@@ -443,6 +458,8 @@ async def run_endpoint_now(
                 "endpoint_id": str(endpoint.id),
                 "project_id": str(endpoint.project_id),
                 "result_id": str(result.id),
+                "method": endpoint.method,
+                "path": endpoint.path,
                 "status": outcome.status_code,
                 "success": outcome.success,
                 "health": endpoint.health_state,
