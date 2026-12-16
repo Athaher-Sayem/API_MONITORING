@@ -64,6 +64,12 @@ class Runtime:
         )
         self.app.state.alert_worker = worker
         self.tasks.append(asyncio.create_task(worker.run_forever(self.stop_event), name="apimon-alert-delivery"))
+        try:
+            from apimon.alerts.report_worker import ReportDeliveryWorker
+        except ModuleNotFoundError:
+            return
+        report_worker = ReportDeliveryWorker(self.session_factory, self.settings, self.secret_box)
+        self.tasks.append(asyncio.create_task(report_worker.run_forever(self.stop_event), name="apimon-report-digest"))
 
     async def _retention_loop(self) -> None:
         while not self.stop_event.is_set():

@@ -191,6 +191,7 @@ def _register_feature_routers(app: FastAPI) -> None:
         ("apimon.api.routers.api_keys", "router"),
         ("apimon.api.routers.real_traffic", "router"),
         ("apimon.api.routers.license", "router"),
+        ("apimon.api.routers.system", "router"),
         ("apimon.api.routers.status_page", "router"),
     ]
     import importlib

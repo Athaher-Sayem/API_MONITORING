@@ -12,6 +12,9 @@ frontend/dist/
 apimon/web/*
 !apimon/web/.gitkeep
 data/
+.e2e-demo/
+dist/
+*.log
 *.db
 *.sqlite3
 *.sqlite3-*

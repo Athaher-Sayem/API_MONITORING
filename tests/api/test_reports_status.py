@@ -85,6 +85,15 @@ def test_report_schedule_upsert_and_validation(owner_client: TestClient, ok_serv
     assert again["recipients"] == ["ops@example.com"]
 
 
+def test_system_backup_downloads_sqlite_database(owner_client: TestClient):
+    response = owner_client.get("/api/v1/system/backup")
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"].startswith("application/octet-stream")
+    assert "attachment" in response.headers["content-disposition"]
+    assert response.content.startswith(b"SQLite format 3\x00")
+    assert len(response.content) > 10000
+
+
 def test_public_status_page_toggle_and_payload(owner_client: TestClient, ok_server: str):
     project, _ = _project(owner_client, ok_server)
     initial = owner_client.get(f"/api/v1/projects/{project['id']}/status-page").json()
