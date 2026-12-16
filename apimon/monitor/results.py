@@ -46,6 +46,7 @@ async def store_check_result(
     client_app_id: UUID | None = None,
     trace_id: str | None = None,
     endpoint: Endpoint | None = None,
+    in_maintenance: bool = False,
 ) -> CheckResult:
     checked_at = ensure_utc(checked_at) or utcnow()
     result = CheckResult(
@@ -70,9 +71,13 @@ async def store_check_result(
         client_app_id=client_app_id,
         ssl_expires_at=outcome.ssl_expires_at,
         trace_id=trace_id,
+        in_maintenance=in_maintenance,
     )
     session.add(result)
     await session.flush()
+    if in_maintenance:
+        # Maintenance time is visible in history but excluded from uptime/rollups and alerting.
+        return result
 
     success = bool(outcome.success)
     histogram_add = Histogram()
@@ -151,6 +156,7 @@ async def store_check_result(
     return result
 
 
+
 def apply_basic_health(endpoint: Endpoint, outcome: CheckOutcome, checked_at: datetime) -> None:
     """Baseline health update; Phase 4 incident engine applies N/M thresholds on top."""
     endpoint.last_status_code = outcome.status_code
@@ -222,4 +228,5 @@ def serialize_result(result: CheckResult) -> dict[str, Any]:
         "client_app_id": str(result.client_app_id) if result.client_app_id else None,
         "ssl_expires_at": isoformat(result.ssl_expires_at),
         "trace_id": result.trace_id,
+        "in_maintenance": result.in_maintenance,
     }

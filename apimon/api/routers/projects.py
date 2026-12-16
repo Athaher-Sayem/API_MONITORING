@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apimon.alerts.defaults import create_default_rules
 from apimon.core.auth import add_audit
 from apimon.core.errors import AppError, ConflictError, NotFoundError
 from apimon.core.project_auth import validate_and_encrypt_auth
@@ -187,6 +188,7 @@ async def create_project(
     )
     db.add(project)
     await db.flush()
+    await create_default_rules(db, project)
     add_audit(
         db,
         action="project.created",
