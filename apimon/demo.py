@@ -16,12 +16,14 @@ from apimon.alerts.rules import encrypt_channel_config
 from apimon.core.config import Settings
 from apimon.core.security.crypto import SecretBox
 from apimon.core.security.passwords import hash_password
-from apimon.core.time import utcnow
+from apimon.core.time import isoformat, utcnow
 from apimon.db.models import (
     AlertChannel,
     AlertDelivery,
     AlertRule,
     CheckResult,
+    DiscoveryCandidate,
+    DiscoveryRun,
     Endpoint,
     EndpointConfig,
     Group,
@@ -469,8 +471,257 @@ async def ensure_demo_seeded(
                         request_path=endpoint.path,
                     )
                 )
+        await _seed_demo_discovery(session, project, endpoints, now)
         await session.commit()
         logger.info("Demo dataset ready: 4 services, %d endpoints, %d rollups", len(endpoints), len(rollup_rows))
+
+
+async def _seed_demo_discovery(session: AsyncSession, project: Project, endpoints: list[Endpoint], now: datetime) -> None:
+    from apimon.discovery.scope import DiscoveryScope, save_scope
+
+    scope = DiscoveryScope(
+        hosts=["api.northwind.example"],
+        verified=True,
+        verification_token="apimon-verify-demo-northwind",
+        verified_at=isoformat(now),
+        verification_method="demo_mode",
+        schedule_enabled=True,
+        schedule_interval_hours=24,
+    )
+    await save_scope(session, project.id, scope)
+    started = now - timedelta(minutes=12)
+    finished = started + timedelta(seconds=14)
+    existing_by_key = {(endpoint.method, endpoint.path): endpoint for endpoint in endpoints}
+    evidence_openapi = {
+        "source_type": "openapi",
+        "source_url": "https://api.northwind.example/openapi.json",
+        "snippet": "OpenAPI operation from /openapi.json",
+    }
+    evidence_probe = {
+        "source_type": "probe",
+        "source_url": "https://api.northwind.example/api/v1/reviews",
+        "snippet": "GET /api/v1/reviews → HTTP 200 application/json",
+        "status_code": 200,
+        "content_type": "application/json",
+        "latency_ms": 84.5,
+    }
+    schema_list = {
+        "type": "object",
+        "fields": {
+            "items": {"type": "array", "items": {"id": "string", "rating": "number", "body": "string"}},
+            "total": {"type": "number"},
+        },
+    }
+    baseline_ok = {
+        "source": "probe",
+        "status_code": 200,
+        "content_type": "application/json",
+        "latency_ms": 84.5,
+        "body_bytes": 640,
+        "expected_status": [200],
+        "auth_required": False,
+        "soft_404": False,
+        "schema": schema_list,
+        "is_json": True,
+        "error": None,
+        "checked_at": isoformat(finished),
+    }
+    baseline_auth = {
+        **baseline_ok,
+        "status_code": 401,
+        "expected_status": None,
+        "auth_required": True,
+        "schema": None,
+    }
+    run = DiscoveryRun(
+        project_id=project.id,
+        start_url="https://api.northwind.example/",
+        base_url="https://api.northwind.example",
+        mode="auto",
+        status="completed",
+        stats={
+            "trigger": "manual",
+            "options": {"mode": "auto", "probe": True, "max_pages": 8, "max_scripts": 20},
+            "mode_requested": "auto",
+            "mode_used": "browser+static+js",
+            "scope_verified": True,
+            "pages_fetched": 6,
+            "specs_found": 1,
+            "bundles_analyzed": 4,
+            "browser_used": True,
+            "browser_pages": 4,
+            "observations": 26,
+            "baseline": {"probed": 6, "skipped_budget": 0, "soft_404": 0, "auth_required": 1},
+            "sources": {"openapi": 7, "probe": 6, "js_call": 3, "browser": 4, "link": 1},
+            "by_confidence": {"high": 4, "medium": 2, "low": 1},
+            "auth_required": 1,
+            "soft_404": 0,
+            "candidates": 7,
+            "changes": {"added": 5, "changed": 0, "unchanged": 2, "removed": 0},
+            "duration_ms": 14100.0,
+            "progress": {"stage": "completed", "percent": 100, "message": "Discovery complete"},
+        },
+        warnings=[],
+        discovered_count=7,
+        applied_count=2,
+        created_at=started,
+        started_at=started,
+        finished_at=finished,
+    )
+    session.add(run)
+    await session.flush()
+
+    def add_candidate(
+        method: str,
+        path: str,
+        *,
+        description: str,
+        confidence: str,
+        change_type: str,
+        evidence: list[dict],
+        baseline: dict | None,
+        tags: list[str],
+        parameters: list[dict] | None = None,
+        auth_required: bool | None = None,
+        approval_status: str,
+        existing: Endpoint | None = None,
+    ) -> None:
+        session.add(
+            DiscoveryCandidate(
+                run_id=run.id,
+                project_id=project.id,
+                method=method,
+                path=path,
+                description=description,
+                auth_required=auth_required,
+                confidence=confidence,
+                source_origin="url_discovery",
+                tags=tags,
+                parameters=parameters or [],
+                evidence=evidence,
+                baseline=baseline,
+                change_type=change_type,
+                existing_endpoint_id=existing.id if existing is not None else None,
+                approval_status=approval_status,
+            )
+        )
+
+    add_candidate(
+        "GET",
+        "/api/v1/products",
+        description="List products",
+        confidence="high",
+        change_type="unchanged",
+        evidence=[evidence_openapi],
+        baseline=baseline_ok,
+        tags=["catalog"],
+        parameters=[{"name": "page", "in": "query", "required": False}],
+        auth_required=False,
+        approval_status="monitored",
+        existing=existing_by_key.get(("GET", "/api/v1/products")),
+    )
+    add_candidate(
+        "GET",
+        "/api/v1/products/{product_id}",
+        description="Get product",
+        confidence="high",
+        change_type="unchanged",
+        evidence=[evidence_openapi],
+        baseline=baseline_ok,
+        tags=["catalog"],
+        parameters=[{"name": "product_id", "in": "path", "required": True}],
+        auth_required=False,
+        approval_status="monitored",
+        existing=existing_by_key.get(("GET", "/api/v1/products/{product_id}")),
+    )
+    add_candidate(
+        "GET",
+        "/api/v1/reviews",
+        description="List product reviews",
+        confidence="high",
+        change_type="added",
+        evidence=[evidence_openapi, evidence_probe],
+        baseline=baseline_ok,
+        tags=["reviews", "catalog"],
+        parameters=[
+            {"name": "product_id", "in": "query", "required": True},
+            {"name": "page", "in": "query", "required": False},
+        ],
+        auth_required=False,
+        approval_status="pending",
+    )
+    add_candidate(
+        "GET",
+        "/api/v1/reviews/{review_id}",
+        description="Get review thread",
+        confidence="high",
+        change_type="added",
+        evidence=[evidence_openapi, {**evidence_probe, "source_url": "https://api.northwind.example/api/v1/reviews/1"}],
+        baseline={**baseline_ok, "latency_ms": 62.1},
+        tags=["reviews"],
+        parameters=[{"name": "review_id", "in": "path", "required": True}],
+        auth_required=False,
+        approval_status="pending",
+    )
+    add_candidate(
+        "GET",
+        "/api/v1/wishlist",
+        description="Customer wishlist",
+        confidence="medium",
+        change_type="added",
+        evidence=[
+            {
+                "source_type": "js_call",
+                "source_url": "https://api.northwind.example/assets/storefront.js",
+                "snippet": "await client.get('/api/v1/wishlist', { withCredentials: true })",
+                "line": 412,
+            },
+            {**evidence_probe, "source_url": "https://api.northwind.example/api/v1/wishlist", "status_code": 401},
+        ],
+        baseline=baseline_auth,
+        tags=["javascript", "wishlist"],
+        auth_required=True,
+        approval_status="pending",
+    )
+    add_candidate(
+        "POST",
+        "/api/v1/reviews/{review_id}/helpful",
+        description="Mark review helpful",
+        confidence="medium",
+        change_type="added",
+        evidence=[
+            {
+                "source_type": "js_call",
+                "source_url": "https://api.northwind.example/assets/storefront.js",
+                "snippet": "axios.post(`/api/v1/reviews/${reviewId}/helpful`)",
+                "line": 588,
+            }
+        ],
+        baseline=None,
+        tags=["javascript", "reviews"],
+        parameters=[{"name": "review_id", "in": "path", "required": True}],
+        auth_required=True,
+        approval_status="pending",
+    )
+    add_candidate(
+        "GET",
+        "/api/v1/checkout/options",
+        description="Checkout options",
+        confidence="low",
+        change_type="added",
+        evidence=[
+            {
+                "source_type": "link",
+                "source_url": "https://api.northwind.example/docs",
+                "snippet": "/api/v1/checkout/options",
+            },
+            {**evidence_probe, "source_url": "https://api.northwind.example/api/v1/checkout/options"},
+        ],
+        baseline={**baseline_ok, "latency_ms": 41.9},
+        tags=["link", "checkout"],
+        auth_required=False,
+        approval_status="pending",
+    )
 
 
 async def demo_simulator_loop(

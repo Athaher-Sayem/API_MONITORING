@@ -51,9 +51,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             runtime = Runtime(app)
             await runtime.start()
             app.state.runtime = runtime
+        from apimon.discovery.runner import DiscoveryRunner
+
+        event_bus = getattr(runtime, "event_bus", None) if runtime is not None else None
+        discovery_runner = DiscoveryRunner(
+            session_factory,
+            settings,
+            getattr(app.state, "secret_box", None),
+            event_bus=event_bus,
+        )
+        app.state.discovery_runner = discovery_runner
+        if runtime is not None:
+            runtime.start_discovery_worker(discovery_runner)
         try:
             yield
         finally:
+            await discovery_runner.shutdown()
             if runtime is not None:
                 await runtime.stop()
             await engine.dispose()
@@ -193,6 +206,7 @@ def _register_feature_routers(app: FastAPI) -> None:
         ("apimon.api.routers.license", "router"),
         ("apimon.api.routers.system", "router"),
         ("apimon.api.routers.status_page", "router"),
+        ("apimon.api.routers.discovery", "router"),
     ]
     import importlib
 
