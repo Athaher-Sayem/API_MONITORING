@@ -65,6 +65,26 @@ test.describe("APIMon demo workspace", () => {
     await expect(page.getByText("Latency during the incident window")).toBeVisible();
   });
 
+  test("discovery page reviews seeded URL scan, filters diffs and expands evidence", async ({ page }) => {
+    await page.goto("/discovery");
+    await expect(page.getByRole("heading", { name: "Discovery", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Discover APIs from a website URL" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Scope & continuous discovery" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Review discovered APIs" })).toBeVisible();
+    await expect(page.getByText("Domain verified").first()).toBeVisible();
+    const table = page.locator("table").first();
+    await expect(table.getByText("/api/v1/reviews").first()).toBeVisible();
+    await page.getByRole("button", { name: /^In catalog\s*2$/ }).click();
+    await expect(table.getByText("/api/v1/products", { exact: false }).first()).toBeVisible();
+    await expect(table.getByText("/api/v1/wishlist")).toHaveCount(0);
+    await table.getByRole("button", { name: /evidence/i }).first().click();
+    await expect(page.getByText("Baseline & response shape")).toBeVisible();
+    await expect(page.getByText("OpenAPI operation from /openapi.json").first()).toBeVisible();
+    await page.getByRole("button", { name: /^New\s*5$/ }).click();
+    await expect(table.getByText("/api/v1/wishlist")).toBeVisible();
+    await expect(table.getByText("Write · paused").first()).toBeVisible();
+  });
+
   test("maintenance, reports, settings and public status page render", async ({ page }) => {
     await page.goto("/maintenance");
     await expect(page.getByRole("heading", { name: "Maintenance" })).toBeVisible();

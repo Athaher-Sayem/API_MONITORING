@@ -317,3 +317,130 @@ export interface ScanRun {
   stats: Record<string, unknown>;
   diffs: ScanDiff[];
 }
+
+export type DiscoveryMode = "auto" | "static" | "browser";
+
+export interface DiscoveryScope {
+  hosts: string[];
+  allow_subdomains: boolean;
+  verified: boolean;
+  verified_at: string | null;
+  verification_method: string | null;
+  primary_host: string;
+  schedule: { enabled: boolean; interval_hours: number };
+}
+
+export interface DiscoveryVerificationInstructions {
+  dns_txt: { name: string; value: string };
+  html_meta: { tag: string; where: string };
+  file: { path: string; content: string };
+}
+
+export interface DiscoverySettings extends DiscoveryScope {
+  verification_instructions: DiscoveryVerificationInstructions;
+  verification_required: boolean;
+  needs_scope?: boolean;
+  browser_available: boolean;
+  auto_verified: boolean;
+  verified_now?: boolean;
+  method?: string | null;
+}
+
+export interface DiscoveryBaseline {
+  source?: string;
+  status_code?: number | null;
+  content_type?: string | null;
+  latency_ms?: number | null;
+  body_bytes?: number | null;
+  expected_status?: number[] | null;
+  auth_required?: boolean | null;
+  soft_404?: boolean;
+  schema?: Record<string, unknown> | null;
+  is_json?: boolean;
+  error?: string | null;
+  note?: string;
+  checked_at?: string;
+}
+
+export interface DiscoveryEvidence {
+  source_type: string;
+  source_url?: string;
+  snippet?: string;
+  line?: number | null;
+  status_code?: number | null;
+  content_type?: string | null;
+  latency_ms?: number | null;
+}
+
+export interface DiscoveryCandidate {
+  id: string;
+  run_id: string;
+  project_id: string;
+  method: string;
+  path: string;
+  name: string | null;
+  description: string | null;
+  auth_required: boolean | null;
+  confidence: "high" | "medium" | "low" | string;
+  source_origin: string;
+  tags: string[];
+  parameters: Array<{ name: string; in?: string; required?: boolean; type?: string }>;
+  evidence: DiscoveryEvidence[];
+  baseline: DiscoveryBaseline | null;
+  change_type: "added" | "changed" | "removed" | "unchanged" | string;
+  existing_endpoint_id: string | null;
+  approval_status: "pending" | "approved" | "rejected" | "monitored" | string;
+  sources: string[];
+  safe_method: boolean;
+  soft_404: boolean;
+  reviewed_at: string | null;
+  created_at: string;
+}
+
+export interface DiscoveryProgress {
+  stage: string;
+  percent: number;
+  message: string;
+}
+
+export interface DiscoveryRun {
+  id: string;
+  project_id: string;
+  start_url: string;
+  base_url: string | null;
+  mode: DiscoveryMode | string;
+  trigger?: string;
+  status: "queued" | "running" | "completed" | "failed" | "cancelled" | string;
+  stats: Record<string, unknown>;
+  warnings: string[];
+  error: string | null;
+  discovered_count: number;
+  applied_count: number;
+  progress: DiscoveryProgress;
+  options: Record<string, unknown>;
+  scope?: DiscoveryScope;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  candidate_counts?: {
+    by_change: Record<string, number>;
+    by_approval: Record<string, number>;
+    by_confidence: Record<string, number>;
+    needs_auth: number;
+    soft_404: number;
+  };
+  candidates?: DiscoveryCandidate[];
+}
+
+export interface DiscoveryApplyResponse {
+  selected: number;
+  added: number;
+  updated: number;
+  activated: number;
+  removed: number;
+  needs_auth: number;
+  paused: number;
+  unchanged: number;
+  run: DiscoveryRun;
+  items: DiscoveryCandidate[];
+}

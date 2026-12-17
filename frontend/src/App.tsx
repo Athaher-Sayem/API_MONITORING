@@ -8,6 +8,7 @@ import { ToastProvider } from "./components/Toast";
 import { AppProvider, useApp } from "./lib/app-context";
 import { AlertsPage } from "./pages/AlertsPage";
 import { AuthPage } from "./pages/AuthPage";
+import { DiscoveryPage } from "./pages/DiscoveryPage";
 import { EndpointDetailPage } from "./pages/EndpointDetailPage";
 import { EndpointsPage } from "./pages/EndpointsPage";
 import { IncidentDetailPage } from "./pages/IncidentDetailPage";
@@ -42,6 +43,7 @@ function AuthenticatedApp() {
         <Route path="/overview" element={<OverviewPage />} />
         <Route path="/endpoints" element={<EndpointsPage />} />
         <Route path="/endpoints/:endpointId" element={<EndpointDetailPage />} />
+        <Route path="/discovery" element={<DiscoveryPage />} />
         <Route path="/incidents" element={<IncidentsPage />} />
         <Route path="/incidents/:incidentId" element={<IncidentDetailPage />} />
         <Route path="/real-traffic" element={<RealTrafficPage />} />
