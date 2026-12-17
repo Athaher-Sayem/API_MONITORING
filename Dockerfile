@@ -12,14 +12,21 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     APIMON_DATA_DIR=/data \
     APIMON_HOST=0.0.0.0 \
-    APIMON_PORT=8000
+    APIMON_PORT=8000 \
+    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 WORKDIR /app
 RUN groupadd --system apimon && useradd --system --gid apimon --create-home --home-dir /home/apimon apimon \
     && mkdir -p /data && chown -R apimon:apimon /data
 COPY pyproject.toml README.md LICENSE ./
 COPY apimon ./apimon
 COPY --from=frontend-build /build/apimon/web ./apimon/web
-RUN pip install --no-cache-dir ".[postgres]" && rm -rf /app/apimon /root/.cache
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libatomic1 \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir ".[postgres,webscan]" \
+    && playwright install --with-deps chromium \
+    && rm -rf /var/lib/apt/lists/* /root/.cache \
+    && chmod -R a+rX /ms-playwright
 USER apimon
 VOLUME ["/data"]
 EXPOSE 8000
