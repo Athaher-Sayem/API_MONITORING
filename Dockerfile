@@ -18,15 +18,18 @@ WORKDIR /app
 RUN groupadd --system apimon && useradd --system --gid apimon --create-home --home-dir /home/apimon apimon \
     && mkdir -p /data && chown -R apimon:apimon /data
 COPY pyproject.toml README.md LICENSE ./
-COPY apimon ./apimon
-COPY --from=frontend-build /build/apimon/web ./apimon/web
+# Install Playwright and Chromium before app sources so code-only rebuilds reuse this layer.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libatomic1 \
     && rm -rf /var/lib/apt/lists/* \
-    && pip install --no-cache-dir ".[postgres,webscan]" \
+    && pip install --no-cache-dir "playwright>=1.48" \
     && playwright install --with-deps chromium \
     && rm -rf /var/lib/apt/lists/* /root/.cache \
     && chmod -R a+rX /ms-playwright
+COPY apimon ./apimon
+COPY --from=frontend-build /build/apimon/web ./apimon/web
+RUN pip install --no-cache-dir ".[postgres,webscan]" \
+    && rm -rf /root/.cache
 USER apimon
 VOLUME ["/data"]
 EXPOSE 8000
