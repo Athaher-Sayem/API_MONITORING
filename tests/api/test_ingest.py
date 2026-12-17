@@ -42,6 +42,16 @@ def _post_batch(client: TestClient, raw_key: str, payload: dict, *, compress: bo
     return client.post("/ingest/v1/batch", content=body, headers=headers)
 
 
+def test_plain_php_sdk_is_available_for_download(client: TestClient):
+    response = client.get("/api/v1/sdks/php/apimon.php")
+    assert response.status_code == 200, response.text
+    assert "text/plain" in response.headers["content-type"]
+    assert "attachment" in response.headers["content-disposition"]
+    assert "function apimon_install(array $config)" in response.text
+    assert "X-API-Key" in response.text
+    assert "apimon_sdk_normalize_route" in response.text
+
+
 def test_api_keys_never_return_raw_key_twice(owner_client: TestClient):
     project, _ = _project(owner_client)
     created = _sdk_key(owner_client, project["id"])

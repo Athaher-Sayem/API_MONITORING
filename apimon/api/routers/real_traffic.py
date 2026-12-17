@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+from pathlib import Path
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import PlainTextResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apimon.core.errors import NotFoundError
 from apimon.core.security.sessions import AuthContext, get_db, require_min_role
 from apimon.core.time import ensure_utc, isoformat, utcnow
 from apimon.db.enums import Role
@@ -22,6 +25,18 @@ from apimon.scanner.service import get_project_or_404
 router = APIRouter(prefix="/api/v1", tags=["real-traffic"])
 
 CONNECTED_WINDOW_SECONDS = 300
+PHP_SDK_PATH = Path(__file__).resolve().parents[2] / "sdk_assets" / "php" / "apimon.php"
+
+
+@router.get("/sdks/php/apimon.php")
+async def download_plain_php_sdk() -> PlainTextResponse:
+    """Serve the dependency-free single-file PHP SDK (public, contains no secrets)."""
+    if not PHP_SDK_PATH.is_file():
+        raise NotFoundError("PHP SDK asset", "apimon.php")
+    return PlainTextResponse(
+        PHP_SDK_PATH.read_text(encoding="utf-8"),
+        headers={"Content-Disposition": 'attachment; filename="apimon.php"'},
+    )
 
 
 def _serialize_sdk_client(client: SdkClient, now) -> dict:  # type: ignore[no-untyped-def]
