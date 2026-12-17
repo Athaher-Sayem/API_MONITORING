@@ -54,6 +54,32 @@ def test_start_exports_data_dir_override_for_uvicorn(tmp_path: Path, monkeypatch
         assert captured["app_path"] == "apimon.main:app"
         assert captured["settings"].data_dir.resolve() == started_dir.resolve()
         assert captured["settings"].port == 8899
+        assert captured["settings"].base_url == "http://127.0.0.1:8899"
+    finally:
+        get_settings.cache_clear()
+
+
+def test_start_preserves_explicit_base_url_override(tmp_path: Path, monkeypatch):
+    import uvicorn
+
+    from apimon.core.config import get_settings
+
+    captured: dict = {}
+
+    def fake_run(app_path: str, **kwargs):
+        captured["settings"] = get_settings()
+
+    monkeypatch.setattr(uvicorn, "run", fake_run)
+    monkeypatch.setenv("APIMON_DATA_DIR", str(tmp_path / "base"))
+    monkeypatch.setenv("APIMON_BASE_URL", "https://monitor.example.com")
+    try:
+        result = runner.invoke(
+            app,
+            ["start", "--host", "127.0.0.1", "--port", "8898", "--data-dir", str(tmp_path / "explicit"), "--no-browser"],
+        )
+        assert result.exit_code == 0, result.output
+        assert captured["settings"].base_url == "https://monitor.example.com"
+        assert captured["settings"].port == 8898
     finally:
         get_settings.cache_clear()
 
