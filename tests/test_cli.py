@@ -31,6 +31,33 @@ def test_cli_help_lists_commands():
     assert "scan" in result.output
 
 
+def test_start_exports_data_dir_override_for_uvicorn(tmp_path: Path, monkeypatch):
+    import uvicorn
+
+    from apimon.core.config import get_settings
+
+    captured: dict = {}
+
+    def fake_run(app_path: str, **kwargs):
+        captured["app_path"] = app_path
+        captured["settings"] = get_settings()
+
+    monkeypatch.setattr(uvicorn, "run", fake_run)
+    monkeypatch.setenv("APIMON_DATA_DIR", str(tmp_path / "base"))
+    started_dir = tmp_path / "started"
+    try:
+        result = runner.invoke(
+            app,
+            ["start", "--host", "127.0.0.1", "--port", "8899", "--data-dir", str(started_dir), "--no-browser"],
+        )
+        assert result.exit_code == 0, result.output
+        assert captured["app_path"] == "apimon.main:app"
+        assert captured["settings"].data_dir.resolve() == started_dir.resolve()
+        assert captured["settings"].port == 8899
+    finally:
+        get_settings.cache_clear()
+
+
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "scanner"
 
 

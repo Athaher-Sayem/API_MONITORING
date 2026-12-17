@@ -1,5 +1,6 @@
 from apimon.db.models.auth import ApiKey, AuditLog, Session, User
 from apimon.db.models.catalog import Endpoint, EndpointConfig, Group, Project, SavedView, Service
+from apimon.db.models.discovery import DiscoveryCandidate, DiscoveryRun
 from apimon.db.models.incidents import (
     AlertChannel,
     AlertDelivery,
@@ -21,6 +22,8 @@ __all__ = [
     "ApiKey",
     "AuditLog",
     "CheckResult",
+    "DiscoveryCandidate",
+    "DiscoveryRun",
     "Endpoint",
     "EndpointConfig",
     "Group",

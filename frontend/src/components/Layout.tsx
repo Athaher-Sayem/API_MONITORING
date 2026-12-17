@@ -13,6 +13,7 @@ import {
   LogOut,
   Menu,
   RadioTower,
+  Radar,
   Search,
   Settings,
   Siren,
@@ -35,6 +36,7 @@ import { cn } from "../lib/format";
 const NAV_ITEMS = [
   { to: "/overview", label: "Overview", icon: LayoutDashboard },
   { to: "/endpoints", label: "Endpoints", icon: Waypoints },
+  { to: "/discovery", label: "Discovery", icon: Radar },
   { to: "/incidents", label: "Incidents", icon: Siren },
   { to: "/real-traffic", label: "Real Traffic", icon: RadioTower },
   { to: "/alerts", label: "Alerts", icon: BellRing },

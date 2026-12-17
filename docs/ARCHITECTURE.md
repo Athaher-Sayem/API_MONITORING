@@ -13,6 +13,7 @@ apimon/
   monitor/         SSRF guard, check runner, scheduler, rollups, retention
   incidents/       Health state machine, incident lifecycle and grouping
   alerts/          Rule engine, channel plugins, templates, delivery worker
+  discovery/       URL-first discovery: scope/verification, safe fetcher, static/JS/browser analysis, clustering, baselines, scoring, jobs and scheduler
   ingest/          SDK batch validation, idempotency, batch writer
   web/             Built React SPA served as static files
   demo/            Deterministic demo dataset and traffic simulator
@@ -23,9 +24,11 @@ tools/license-gen/ Private license-signing CLI (never shipped)
 
 ## Data flow
 
-1. `apimon init` or the onboarding wizard acquires a repository safely, extracts
-   endpoint candidates from specs and source, merges them into an API catalog and
-   stores a scan diff for review.
+1. The onboarding wizard can start either from a **website URL** (URL-first discovery:
+   passive static/JS analysis, verified browser capture and GET/HEAD baselines, review
+   and one-click activation — see [DISCOVERY.md](DISCOVERY.md)) or from a repository,
+   where APIMon safely acquires the source, extracts endpoint candidates from specs and
+   source, merges them into an API catalog and stores a scan diff for review.
 2. The embedded scheduler claims due endpoint configs, runs SSRF-guarded HTTP checks
    with `httpx`, stores raw results and updates rollups.
 3. Raw results and real-traffic batches feed the incident state machine. State

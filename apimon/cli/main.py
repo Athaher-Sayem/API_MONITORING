@@ -66,6 +66,9 @@ def start(
     os.environ["APIMON_DATA_DIR"] = str(settings.data_dir.resolve())
     os.environ["APIMON_HOST"] = settings.host
     os.environ["APIMON_PORT"] = str(settings.port)
+    # Drop the cached Settings from _resolve_settings so the module-level app imported by
+    # Uvicorn picks up the exported environment overrides (especially --data-dir).
+    get_settings.cache_clear()
     url = f"http://{settings.host}:{settings.port}"
     typer.echo(f"{PRODUCT_NAME} starting")
     typer.echo(f"Dashboard:  {url}")
