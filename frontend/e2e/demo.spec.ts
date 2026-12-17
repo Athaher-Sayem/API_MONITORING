@@ -99,5 +99,9 @@ test.describe("APIMon demo workspace", () => {
     await page.goto("/real-traffic");
     await expect(page.getByRole("heading", { name: "Real Traffic", exact: true })).toBeVisible();
     await expect(page.getByText("Install the SDK in your app")).toBeVisible();
+    await page.getByRole("tab", { name: "Plain PHP" }).click();
+    await expect(page.getByRole("link", { name: "Download apimon.php" })).toBeVisible();
+    await expect(page.locator("pre").filter({ hasText: "apimon_install" })).toBeVisible();
+    await expect(page.getByText("This ingest URL points to")).toBeVisible();
   });
 });
