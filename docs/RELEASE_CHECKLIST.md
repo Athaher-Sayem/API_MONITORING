@@ -32,7 +32,8 @@ Run this checklist before tagging any release.
 
 ## 4. Functional acceptance (master prompt Section 15)
 
-- [ ] GitHub URL → structured, editable API catalog without choosing a stack.
+- [ ] GitHub URL and **website URL** both produce a structured, editable API catalog without choosing a stack; URL discovery verifies ownership, never probes/activates writes, detects soft-404s, activates safe GET/HEAD endpoints in one click, diffs re-scans, and falls back clearly when Playwright is unavailable.
+- [ ] Browser tests for discovery either run (Playwright/Chromium installed — CI installs the `webscan` extra) or are explicitly skipped with a clear reason.
 - [ ] Active checks and real-traffic data both work and are visually distinguished.
 - [ ] Response time percentiles, failures, status codes, and full request history are visible per endpoint.
 - [ ] Email and signed webhook alerts are delivered, deduplicated, testable, and recorded in history.

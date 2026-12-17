@@ -45,9 +45,22 @@ APIMON_LICENSE_PUBLIC_KEY=<contents of license_public.key>
 # APIMON_SSRF_ALLOWLIST=["10.0.0.0/8"]
 ```
 
+## Optional extras
+
+APIMon's base install stays small. Install extras only where needed:
+
+| Extra | Install | Purpose |
+|---|---|---|
+| `postgres` | `pip install "apimon[postgres]"` | `asyncpg` driver for PostgreSQL. |
+| `webscan` | `pip install "apimon[webscan]" && playwright install chromium` | Deep headless-browser capture for URL discovery. Without it, discovery automatically falls back to static + JS bundle analysis and reports a warning. The Docker image includes Chromium. |
+| `dev` | `pip install -e ".[dev]"` | Test suite, Ruff, mypy. |
+
+Discovery scan budgets and limits (`mode`, `probe`, `max_pages`, `max_scripts`, `max_probes`, `max_requests`, `max_browser_pages`) are per-run API request options rather than environment variables; defaults are defined in `apimon/discovery/models.py`.
+
 ## Product settings (dashboard)
 
 - **Settings → General:** project name, repository URL, base URL, auth for active checks, GitHub push webhook URL/secret.
+- **Discovery:** website URL, scan mode, scope verification and subdomain/schedule toggles, review diffs and apply endpoints. See [DISCOVERY.md](DISCOVERY.md).
 - **Settings → Team / Security:** users and roles, password, TOTP 2FA, sessions, audit log.
 - **Settings → API keys:** SDK ingest keys and read-only public API keys (shown once).
 - **Settings → Notifications:** SMTP email and signed webhook channels, test buttons, alert rules, quiet hours, cooldown, escalation, delivery history (on the Alerts page).

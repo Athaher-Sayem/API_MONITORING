@@ -41,6 +41,15 @@ The monitor and webhook sender share one SSRF guard:
 - CIDR allowlisting (`APIMON_SSRF_ALLOWLIST`) is required to monitor internal networks.
 - Only `GET`/`HEAD` checks run automatically. Write methods are imported paused and need explicit safety acknowledgement before scheduling or manual runs.
 
+## URL discovery safety
+
+- Scope defaults to the entered host and its `www`/bare variant; subdomains are an explicit opt-in. Out-of-scope links/assets are ignored or aborted.
+- `robots.txt` is loaded and respected; discovery never brute-forces paths, submits forms, logs in, or sends POST/PUT/PATCH/DELETE requests.
+- Passive static/JS analysis works on unverified scopes, but browser capture, safe GET/HEAD baseline probes and endpoint activation require ownership verification (HTML meta tag, verification file, or DNS TXT). The apply endpoint enforces verification server-side.
+- Safe HTTP fetching uses the shared SSRF guard (DNS validation + IP pinning) on every request and redirect hop; write methods are excluded from probing.
+- When Playwright is available, the browser pre-validates the start URL and each in-scope request origin through the same SSRF guard, aborts out-of-scope requests, blocks service workers, disables downloads, uses a fresh isolated browser context per run, closes it immediately, and runs inside the non-root, single-purpose server/container. Only discovered API responses are kept (paths, methods, status, content type, shallow schema hints).
+- Only `url_discovery`-sourced endpoints can be removed by a discovery diff; repository-scanned endpoints are never modified or removed by URL scans. Write methods stay paused until explicitly acknowledged; soft-404, missing-auth and write candidates are never auto-activated.
+
 ## Webhooks and outbound delivery
 
 - Webhook URLs pass through the SSRF guard.

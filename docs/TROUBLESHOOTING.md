@@ -30,6 +30,12 @@ Webhook URLs use the same SSRF guard. Ensure the receiver is publicly reachable 
 **Real Traffic shows no data or no SDK connected.**
 Generate an SDK key in Real Traffic / Settings → API keys, copy the snippet, and confirm `X-API-Key` is correct and batches reach `/ingest/v1/batch`. The SDK sends an initial heartbeat. Check that the SDK queue isn't dropping records (`droppedCount` / `dropped_count`), and that routes aren't excluded by `ignore_paths`. For React Native/proxies, ensure gzip is preserved or send identity encoding.
 
+**URL discovery finds fewer APIs than expected (or no browser pass).**
+Check the run notes on **Discovery**. Common causes: (1) the domain is not verified yet — add the meta tag, verification file or DNS TXT and verify, then run a new scan to unlock browser capture and GET/HEAD baseline probes; (2) Playwright/Chromium is missing — install with `pip install "apimon[webscan]" && playwright install chromium` (the Docker image already includes it) or use `mode=static`; (3) the site is a client-rendered SPA that only fetches APIs after login — static mode finds spec/JS references, while a verified `auto`/`browser` scan captures rendered network traffic; (4) the API is behind a login wall or hidden references — configure project auth or add real-traffic SDK data; hidden server-only routes that nobody references cannot be inferred from a public URL; (5) `robots.txt` disallows a path (respected by design) or the target is blocked by the SSRF guard.
+
+**Domain verification fails.**
+The meta tag must be present in the raw homepage HTML `<head>` (not only inserted by client-side JavaScript after load). The verification file must be `text/plain` at `/.well-known/apimon-verification.txt` on the exact origin. DNS TXT verification at `_apimon.<host>` needs `dnspython` installed in the server environment and may take a few minutes to propagate. Private/loopback targets need `APIMON_SSRF_ALLOWLIST`; test/demo mode auto-verifies. After verifying, re-run discovery so browser capture and baselines execute on the verified scope.
+
 **A second project/endpoint/SDK app is blocked with HTTP 402 `license_limit_reached`.**
 The active trial or plan limit was reached. Existing monitoring keeps running; install a higher-tier key under **Settings → License**. Business is unlimited (`-1`). White-label product name/logo/favicon/remove-Powered-by require Pro or Business.
 
