@@ -41,21 +41,33 @@ interface RealtimeOverview {
   ingest_url: string;
 }
 
-function snippetFor(language: "python" | "node" | "php", ingestUrl: string, apiKey: string): string {
+function snippetFor(language: "python" | "node" | "php" | "laravel", ingestUrl: string, apiKey: string): string {
   if (language === "python") {
     return `pip install apimon-sdk\n\nfrom fastapi import FastAPI\nfrom apimon_sdk import APIMonMiddleware\n\napp = FastAPI()\napp.add_middleware(\n    APIMonMiddleware,\n    api_key="${apiKey}",\n    endpoint="${ingestUrl}",\n    app_name="orders-api",\n    sampling_rate=1.0,\n)`;
   }
   if (language === "node") {
     return `npm install @apimon/sdk\n\nconst express = require("express");\nconst { apimonMiddleware } = require("@apimon/sdk");\n\nconst app = express();\napp.use(apimonMiddleware({\n  apiKey: "${apiKey}",\n  endpoint: "${ingestUrl}",\n  appName: "orders-api",\n  samplingRate: 1.0,\n}));`;
   }
+  if (language === "php") {
+    return `require __DIR__ . '/apimon.php';\n\napimon_install([\n    'api_key' => "${apiKey}",\n    'endpoint' => "${ingestUrl}",\n    'app_name' => "my-php-app",\n    'sampling_rate' => 1.0,\n]);`;
+  }
   return `composer require apimon/laravel\n\n// config/apimon.php\nreturn [\n    'api_key' => env('APIMON_API_KEY', '${apiKey}'),\n    'endpoint' => '${ingestUrl}',\n    'app_name' => 'orders-api',\n    'sampling_rate' => 1.0,\n];\n\n// The service provider registers the middleware automatically.`;
+}
+
+function isLocalIngestUrl(url: string): boolean {
+  try {
+    const hostname = new URL(url).hostname.toLowerCase();
+    return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1" || hostname === "[::1]" || hostname === "0.0.0.0";
+  } catch {
+    return false;
+  }
 }
 
 export function RealTrafficPage() {
   const { project, rangeQuery, timeRange } = useApp();
   const queryClient = useQueryClient();
   const toast = useToast();
-  const [language, setLanguage] = useState<"python" | "node" | "php">("python");
+  const [language, setLanguage] = useState<"python" | "node" | "php" | "laravel">("python");
   const [apiKey, setApiKey] = useState<string | null>(null);
   const [generatingKey, setGeneratingKey] = useState(false);
 
@@ -200,18 +212,35 @@ export function RealTrafficPage() {
             />
             <div className="px-5 pb-5">
               {!hasTraffic && (
-                <div className="mb-4 flex items-start gap-2.5 rounded-lg border border-primary/25 bg-primary/5 px-3 py-2.5 text-xs leading-relaxed text-muted"><RadioTower size={15} className="mt-0.5 shrink-0 text-primary" /><span>Your project is waiting for its first real-traffic batch. Generate a key, copy a snippet into your service, and requests will appear within seconds. Headers and bodies are never captured unless you explicitly enable them.</span></div>
+                <div className="mb-4 flex items-start gap-2.5 rounded-lg border border-primary/25 bg-primary/5 px-3 py-2.5 text-xs leading-relaxed text-muted"><RadioTower size={15} className="mt-0.5 shrink-0 text-primary" /><span>Your project is waiting for its first real-traffic batch. Generate a key, add the SDK to <strong className="font-medium text-foreground">your application server</strong> using the snippet below, and requests appear here within seconds. Headers and bodies are never captured unless you explicitly enable them.</span></div>
+              )}
+              {isLocalIngestUrl(ingestUrl) && (
+                <div className="mb-4 flex items-start gap-2.5 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2.5 text-xs leading-relaxed text-warning">
+                  <TriangleAlert size={15} className="mt-0.5 shrink-0" />
+                  <span>
+                    This ingest URL points to <span className="mono">{new URL(ingestUrl).host}</span>. Only apps running on this machine can send traffic to it.
+                    If your app is hosted on another server, expose APIMon at a public HTTPS URL, set <span className="mono">APIMON_BASE_URL</span> to it, and restart APIMon so the snippet updates.
+                  </span>
+                </div>
               )}
               <Tabs value={language} onValueChange={(value) => setLanguage(value as typeof language)}>
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <TabsList><TabsTrigger value="python">Python</TabsTrigger><TabsTrigger value="node">Node.js</TabsTrigger><TabsTrigger value="php">Laravel</TabsTrigger></TabsList>
+                  <TabsList><TabsTrigger value="python">Python</TabsTrigger><TabsTrigger value="node">Node.js</TabsTrigger><TabsTrigger value="php">Plain PHP</TabsTrigger><TabsTrigger value="laravel">Laravel</TabsTrigger></TabsList>
                   <div className="flex items-center gap-2">
                     <span className="mono rounded-md border border-border bg-background/60 px-2 py-1 text-[11px] text-muted">{ingestUrl}</span>
                     <CopyButton value={ingestUrl} label="Copy URL" />
                   </div>
                 </div>
-                {(["python", "node", "php"] as const).map((lang) => (
+                {(["python", "node", "php", "laravel"] as const).map((lang) => (
                   <TabsContent key={lang} value={lang}>
+                    {lang === "php" && (
+                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-background/50 px-3 py-2 text-[11px] text-muted">
+                        <span>Single file, no Composer required. Copy <span className="mono">apimon.php</span> next to your PHP API script, then add the snippet near the top.</span>
+                        <a href="/api/v1/sdks/php/apimon.php" download="apimon.php" className="inline-flex h-7 items-center rounded-lg border border-primary/30 bg-primary/10 px-2.5 text-xs font-medium text-primary hover:bg-primary/15">
+                          Download apimon.php
+                        </a>
+                      </div>
+                    )}
                     <div className="relative rounded-xl border border-border bg-background/70">
                       <div className="absolute right-2 top-2"><CopyButton value={snippetFor(lang, ingestUrl, shownKey)} label="Copy snippet" /></div>
                       <pre className="mono overflow-x-auto p-4 pt-11 text-[12px] leading-relaxed text-foreground">{snippetFor(lang, ingestUrl, shownKey)}</pre>

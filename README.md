@@ -65,7 +65,7 @@ The image builds the dashboard in a Node stage, installs only Python at runtime,
 - **URL-first API discovery** — enter only a website URL to discover APIs from OpenAPI/Swagger specs, sitemap/robots, page links and forms, static JavaScript bundles (`fetch`/`axios`/XHR/templates), and an optional sandboxed Chromium pass; template clustering, evidence and confidence scoring, safe GET/HEAD baseline probes with JSON shape fingerprints and soft-404 detection, ownership verification, diffed re-scans, and one-click activation.
 - **Static API discovery (repository)** — OpenAPI/Swagger 2/3, Postman, GraphQL SDL, `.http`, API Blueprint, plus extractors for Express, Fastify, Koa, NestJS, Hapi, Next.js, FastAPI, Flask, Django/DRF, Starlette, Laravel, Symfony, Slim, Spring Boot, Gin, Echo, Chi, Fiber, net/http, Rails, Sinatra, ASP.NET Core, Actix, and Axum, with generic and optional LLM fallback. Repository code is **never executed**. Re-scans produce reviewable diffs.
 - **Active monitoring** — async `httpx` checks with DNS/connect/TLS/TTFB/transfer timing breakdowns, assertions, TLS expiry, latency thresholds, expected statuses, SSRF IP-pinning guard, global/per-host concurrency limits, jitter, restart catch-up, and safe defaults (GET/HEAD auto only; write methods paused until acknowledged).
-- **Real-traffic monitoring** — Python (FastAPI/Flask/Django), Node.js (Express/Fastify/NestJS), and Laravel SDKs with bounded queues, batched gzip ingest, idempotent batches, route-pattern normalization, redaction, sampling, and silent failure.
+- **Real-traffic monitoring** — Python (FastAPI/Flask/Django), Node.js (Express/Fastify/NestJS), plain PHP (single-file drop-in, no Composer), and Laravel SDKs with bounded queues, batched gzip ingest, idempotent batches, route-pattern normalization, redaction, sampling, and silent failure.
 - **Incidents & alerts** — N-consecutive-failure state machine, M-success recovery, latency degradation, service-outage grouping, dedup/cooldown, quiet hours, mute, escalation, maintenance windows, SMTP email (HTML + plain text), and HMAC-signed webhooks with retries and delivery history.
 - **Analytics** — raw request history, 1m/1h/1d rollups with mergeable histograms, accurate percentiles, uptime, Apdex-style score, anomaly hints, SLA reports exported as CSV/PDF, and scheduled report configuration.
 - **Dashboard** — onboarding, overview with KPIs/charts/90-day uptime strip/live activity, endpoints table & tree views with saved views and scan review, endpoint detail tabs (history waterfall, configuration, assertions, incidents, rules, source), incidents, real traffic, alerts, maintenance, reports, settings, command palette (⌘K/Ctrl+K), SSE live updates, dark/light/system themes with no flash, and every loading/empty/error state.
@@ -162,6 +162,7 @@ frontend/               React + TypeScript + Vite dashboard source, unit tests, 
 sdks/python/            apimon-sdk (FastAPI/Flask/Django)
 sdks/node/              @apimon/sdk (Express/Fastify/NestJS)
 sdks/php/laravel/       apimon/laravel (Laravel middleware)
+sdks/php/plain/         Plain PHP SDK guide (single-file apimon.php ships in apimon/sdk_assets/php)
 tools/license-gen/      Private Ed25519 license generator (never shipped)
 examples/               Sample apps that send real traffic to APIMon
 alembic/                Schema migrations

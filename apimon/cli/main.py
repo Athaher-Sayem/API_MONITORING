@@ -60,12 +60,21 @@ def start(
         overrides["host"] = host
     if port:
         overrides["port"] = port
+    get_settings.cache_clear()
     settings = _resolve_settings(data_dir, **overrides)
+    if "base_url" not in settings.model_fields_set and ("host" in overrides or "port" in overrides):
+        public_host = settings.host
+        if public_host in {"0.0.0.0", "::", ""}:
+            public_host = "127.0.0.1"
+        elif ":" in public_host and not public_host.startswith("["):
+            public_host = f"[{public_host}]"
+        settings = settings.model_copy(update={"base_url": f"http://{public_host}:{settings.port}"})
     settings.ensure_dirs()
     # uvicorn imports the module-level app, so export resolved settings through env.
     os.environ["APIMON_DATA_DIR"] = str(settings.data_dir.resolve())
     os.environ["APIMON_HOST"] = settings.host
     os.environ["APIMON_PORT"] = str(settings.port)
+    os.environ["APIMON_BASE_URL"] = settings.base_url
     # Drop the cached Settings from _resolve_settings so the module-level app imported by
     # Uvicorn picks up the exported environment overrides (especially --data-dir).
     get_settings.cache_clear()
