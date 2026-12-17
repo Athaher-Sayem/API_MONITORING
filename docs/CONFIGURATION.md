@@ -78,7 +78,7 @@ Defaults (capped by the active plan's retention limit): raw results 14 days, 1-m
 |---|---|
 | `apimon init <source>` | Create a project, scan a GitHub URL, local folder, or ZIP, and print a catalog summary. Supports `--name`, `--base-url`, `--branch`, `--token`, `--auth-type`, `--non-interactive`. |
 | `apimon scan [project] [--url ...]` | Re-scan and show pending diffs. |
-| `apimon start [--host --port --data-dir]` | Start the server, scheduler, and alert worker. Prints the dashboard URL. |
+| `apimon start [--host --port --data-dir]` | Start the server, scheduler, and alert worker. Prints the dashboard URL. Derives `base_url` from `--host`/`--port` unless `APIMON_BASE_URL` is explicitly set (so SDK ingest snippets use the right port). |
 | `apimon demo [--port 8090 --reset --no-browser]` | Launch an isolated seeded demo workspace with auto-login and simulated traffic. |
 | `apimon status [--data-dir]` | Show database path, users, projects, endpoint counts, and dashboard URL. |
 | `apimon doctor [--data-dir]` | Check Python version, writable data directory, database connectivity, and port availability. |

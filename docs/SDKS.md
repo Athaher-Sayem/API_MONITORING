@@ -12,7 +12,17 @@ The SDKs report request metadata from inside your applications to APIMon. They a
 |---|---|---|---|
 | Python | `pip install apimon-sdk` | FastAPI, Starlette, Flask, Django (WSGI), plus the low-level client | `sdks/python` |
 | Node.js | `npm install @apimon/sdk` | Express, Fastify, NestJS | `sdks/node` |
-| PHP | `composer require apimon/laravel` | Laravel 10/11/12 | `sdks/php/laravel` |
+| PHP (single file) | Download `apimon.php` from `/api/v1/sdks/php/apimon.php` or Real Traffic → Plain PHP | Any PHP 7.4+ script or framework (drop-in `apimon_install([...])`) | `apimon/sdk_assets/php/apimon.php` |
+| Laravel | `composer require apimon/laravel` | Laravel 10/11/12 | `sdks/php/laravel` |
+
+The plain-PHP single-file SDK buffers request metadata in the temp directory, flushes batches after the response when `fastcgi_finish_request` / `litespeed_finish_request` is available, re-queues failed sends, strips query strings, and normalizes numeric/UUID path segments to `{id}`.
+
+### Reachability
+
+The snippet's ingest URL must be reachable **from the app server** sending traffic:
+
+- Local development on the same machine: `http://127.0.0.1:8010/ingest/v1/batch` works (the port matches the server CLI port; `APIMON_BASE_URL` overrides it).
+- Hosted/remote apps: expose APIMon at a public HTTPS URL (reverse proxy, Cloudflare Tunnel, or a VPS deployment), set `APIMON_BASE_URL=https://monitor.example.com`, restart APIMon, and copy the updated endpoint from the dashboard. `localhost`/`127.0.0.1` cannot be reached from a remote server, and the dashboard shows a warning when the ingest URL is local.
 
 ## Data captured
 
