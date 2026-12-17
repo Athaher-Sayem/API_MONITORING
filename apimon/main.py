@@ -37,6 +37,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         settings.ensure_dirs()
         engine, session_factory = create_engine_and_session(settings)
         await init_db(engine)
+        from apimon.discovery.service import recover_interrupted_discovery_runs
+
+        recovered_discovery_runs = await recover_interrupted_discovery_runs(session_factory)
+        if recovered_discovery_runs:
+            logger.warning("Marked %d interrupted discovery run(s) as failed", recovered_discovery_runs)
         app.state.engine = engine
         app.state.session_factory = session_factory
         app.state.secret_box = SecretBox.from_settings(settings)

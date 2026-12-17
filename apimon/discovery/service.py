@@ -1048,3 +1048,32 @@ async def get_run_or_404(session: AsyncSession, run_id: UUID) -> DiscoveryRun:
     if run is None:
         raise NotFoundError("Discovery run", run_id)
     return run
+
+
+async def recover_interrupted_discovery_runs(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> int:
+    """Mark runs left queued/running by a previous server process as failed on startup."""
+    async with session_factory() as session:
+        rows = list(
+            (
+                await session.execute(
+                    select(DiscoveryRun).where(DiscoveryRun.status.in_(["queued", "running"]))
+                )
+            )
+            .scalars()
+            .all()
+        )
+        if not rows:
+            return 0
+        now = utcnow()
+        for run in rows:
+            run.status = "failed"
+            run.error = "Discovery was interrupted by a server restart"
+            run.finished_at = now
+            run.stats = {
+                **(run.stats or {}),
+                "progress": {"stage": "failed", "percent": 100, "message": run.error},
+            }
+        await session.commit()
+        return len(rows)

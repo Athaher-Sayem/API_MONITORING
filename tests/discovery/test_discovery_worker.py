@@ -10,7 +10,7 @@ from apimon.core.time import utcnow
 from apimon.db.engine import create_engine_and_session, init_db
 from apimon.db.models import DiscoveryRun, Project
 from apimon.discovery.scope import DiscoveryScope, save_scope
-from apimon.discovery.service import create_discovery_run
+from apimon.discovery.service import create_discovery_run, recover_interrupted_discovery_runs
 from apimon.discovery.worker import DiscoveryScheduleWorker
 
 
@@ -69,6 +69,40 @@ async def test_discovery_schedule_worker_rescans_on_interval(tmp_path):
         assert len(second) == 1
         assert second[0] != first[0]
         assert len(runner.submitted) == 2
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_recover_interrupted_discovery_runs(tmp_path):
+    settings = Settings(data_dir=tmp_path / "data", enable_background=False, test_mode=True)
+    engine, session_factory = create_engine_and_session(settings)
+    await init_db(engine)
+    try:
+        async with session_factory() as session:
+            project = Project(name="Interrupted Site", base_url="https://interrupted.example")
+            session.add(project)
+            await session.flush()
+            run = DiscoveryRun(
+                project_id=project.id,
+                start_url="https://interrupted.example/",
+                base_url="https://interrupted.example",
+                mode="auto",
+                status="running",
+                stats={"progress": {"stage": "browser", "percent": 52, "message": "Rendering pages"}},
+            )
+            session.add(run)
+            await session.commit()
+            run_id = run.id
+        assert await recover_interrupted_discovery_runs(session_factory) == 1
+        async with session_factory() as session:
+            stored = await session.get(DiscoveryRun, run_id)
+            assert stored is not None
+            assert stored.status == "failed"
+            assert "interrupted" in (stored.error or "")
+            assert stored.finished_at is not None
+            assert stored.stats["progress"]["stage"] == "failed"
+        assert await recover_interrupted_discovery_runs(session_factory) == 0
     finally:
         await engine.dispose()
 
