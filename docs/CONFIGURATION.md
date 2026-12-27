@@ -7,7 +7,7 @@ APIMon reads settings from environment variables (prefix `APIMON_`) and an optio
 | Variable | Default | Description |
 |---|---|---|
 | `APIMON_DATA_DIR` | `./data` | Directory for the SQLite database, encryption key file, uploads, branding assets, and temporary files. Use a persistent volume in Docker (`/data`). |
-| `DATABASE_URL` | unset | Optional PostgreSQL URL, e.g. `postgresql+asyncpg://apimon:apimon@localhost:5432/apimon`. When unset, SQLite in WAL mode is used under `APIMON_DATA_DIR`. Install the `postgres` extra (`pip install "apimon[postgres]"`) or use the Docker image. |
+| `DATABASE_URL` | unset | Optional PostgreSQL URL, e.g. `postgresql+asyncpg://apimon:apimon@localhost:5432/apimon`. When unset, SQLite in WAL mode is used under `APIMON_DATA_DIR`. Install the `postgres` extra (`pip install ".[postgres]"`) or use the Docker image. |
 | `APIMON_SECRET_KEY` | auto-generated | Fernet key used to encrypt secrets at rest. If omitted, APIMon generates `<data-dir>/secret.key` (permissions `0600`). Set explicitly in managed environments and back it up separately from the database. |
 | `APIMON_HOST` | `127.0.0.1` | Bind address. Docker sets `0.0.0.0`. |
 | `APIMON_PORT` | `8000` | HTTP port. |
@@ -47,12 +47,12 @@ APIMON_LICENSE_PUBLIC_KEY=<contents of license_public.key>
 
 ## Optional extras
 
-APIMon's base install stays small. Install extras only where needed:
+APIMon's base install stays small. Install extras only where needed, from a clone of this repository:
 
 | Extra | Install | Purpose |
 |---|---|---|
-| `postgres` | `pip install "apimon[postgres]"` | `asyncpg` driver for PostgreSQL. |
-| `webscan` | `pip install "apimon[webscan]" && playwright install chromium` | Deep headless-browser capture for URL discovery. Without it, discovery automatically falls back to static + JS bundle analysis and reports a warning. The Docker image includes Chromium. |
+| `postgres` | `pip install ".[postgres]"` | `asyncpg` driver for PostgreSQL. |
+| `webscan` | `pip install ".[webscan]" && playwright install chromium` | Deep headless-browser capture for URL discovery. Without it, discovery automatically falls back to static + JS bundle analysis and reports a warning. The Docker image includes Chromium. |
 | `dev` | `pip install -e ".[dev]"` | Test suite, Ruff, mypy. |
 
 Discovery scan budgets and limits (`mode`, `probe`, `max_pages`, `max_scripts`, `max_probes`, `max_requests`, `max_browser_pages`) are per-run API request options rather than environment variables; defaults are defined in `apimon/discovery/models.py`.

@@ -1,6 +1,6 @@
 # Architecture and Product Decisions
 
-The master specification is `apimon-master-prompt.md`. Where it is silent, the
+The master specification is `docs/product-brief.md`. Where it is silent, the
 following defaults apply.
 
 | # | Decision | Rationale |
@@ -51,7 +51,7 @@ following defaults apply.
 | 44 | White-label feature gates custom product name, logo/favicon upload and removing the “Powered by” badge. Accent colors are editable on every plan. If a white-label license lapses, display falls back to APIMon branding without deleting stored assets. | Prevents white-label use without the matching tier. |
 | 45 | Uploaded SVG logos/favicons are sanitized (scripts, event handlers, foreignObject, javascript: removed); raster types and size limits are validated. | Prevents stored XSS via branding uploads. |
 | 46 | Automated tests run with `test_mode=True`, which bypasses license limit enforcement so fixtures can be created freely; production defaults to `test_mode=False`. | Keeps the suite fast while licensing tests use real non-test settings. |
-| 47 | The wheel/sdist use Hatchling with built frontend assets treated as build artifacts and copied into `apimon/web`; `tools/license-gen` and SDKs are excluded from the server wheel. | Customers only need `pip install apimon`; private signing code never ships. |
+| 47 | The wheel/sdist use Hatchling with built frontend assets treated as build artifacts and copied into `apimon/web`; `tools/license-gen` and SDKs are excluded from the server wheel. | One package is enough to run APIMon; private signing code never ships. |
 | 48 | Docker uses a multi-stage Node build + slim Python runtime (non-root, `/data` volume, healthcheck), installs the `postgres` and `webscan` extras plus Playwright Chromium, so the optional Compose PostgreSQL override and deep URL browser scanning work out of the box. | One image with both database choices and the recommended browser scan default. |
 | 49 | Scheduled report digests are sent by a background worker (hourly check) through the project's first enabled email channel after each daily/weekly/monthly period; schedules without an email channel send nothing until one is configured. | Reuses the existing SMTP channel instead of duplicating configuration. |
 | 50 | v1.0.0 fresh installs create the schema from SQLAlchemy metadata; Alembic revisions are maintained in `alembic/versions` for source/PostgreSQL migrations and future upgrades. Backups/exports are documented as the safe rollback path. | Simple fresh install while preserving a migration path. |

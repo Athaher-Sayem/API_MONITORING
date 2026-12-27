@@ -1,7 +1,7 @@
 """Sample FastAPI app that reports real traffic to APIMon.
 
 Run:
-    pip install fastapi uvicorn apimon-sdk
+    pip install fastapi uvicorn ../../sdks/python
     APIMON_API_KEY=apm_sdk_... APIMON_ENDPOINT=http://127.0.0.1:8000 uvicorn main:app --port 9000
 """
 

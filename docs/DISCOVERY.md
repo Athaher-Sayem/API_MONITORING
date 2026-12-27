@@ -104,10 +104,10 @@ curl -X POST http://127.0.0.1:8000/api/v1/discovery/runs/$RUN/apply \
 ## Browser installation and packaging
 
 - **Docker:** the runtime image installs the `webscan` extra and Playwright Chromium (`PLAYWRIGHT_BROWSERS_PATH=/ms-playwright`) with required system libraries, then runs as the non-root `apimon` user. Browser scanning works out of the box.
-- **pip installs:** install the optional extra and browser:
+- **Python installs:** install Playwright and its browser:
 
   ```bash
-  pip install "apimon[webscan]"
+  pip install playwright
   playwright install chromium
   ```
 
