@@ -3,7 +3,8 @@
 Non-blocking real-traffic monitoring for Express, NestJS, and Fastify. Zero runtime dependencies (Node.js 18+).
 
 ```bash
-npm install @apimon/sdk
+git clone https://github.com/Athaher-Sayem/API_MONITORING.git
+npm install ./API_MONITORING/sdks/node
 ```
 
 ## Express

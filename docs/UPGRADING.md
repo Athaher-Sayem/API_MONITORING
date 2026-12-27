@@ -12,21 +12,25 @@ APIMon releases follow semantic versioning (`MAJOR.MINOR.PATCH`). Licenses issue
 3. Copy `<data-dir>/secret.key` (or your `APIMON_SECRET_KEY`) somewhere safe. Without it, encrypted secrets in the database cannot be decrypted.
 4. Export your catalog if you want a portable copy: `apimon export --format json`.
 
-## pip / wheel installs
+## Python installs
+
+From your clone of this repository:
 
 ```bash
-pip install --upgrade apimon
+git pull
+python scripts/build_frontend.py
+pip install --upgrade .
 apimon doctor
 apimon start
 ```
 
-The wheel bundles the matching dashboard; no Node.js is needed. Restarting replaces static assets. **Do not run multiple server workers** against the same database — the scheduler is embedded in the single worker.
+The first step builds the matching dashboard and needs Node.js 22. A wheel attached to a GitHub release already contains it. Restarting replaces static assets. **Do not run multiple server workers** against the same database — the scheduler is embedded in the single worker.
 
 ## Docker
 
 ```bash
-docker compose pull
-docker compose up -d
+git pull
+docker compose up --build -d
 docker compose logs -f apimon
 ```
 
@@ -53,7 +57,7 @@ The v1.0.0 schema is represented by revisions `c9be3f0467eb` → `d949319b0efc` 
 1. Stop APIMon.
 2. Back up and export the catalog: `apimon backup` and `apimon export --format json`.
 3. Provision PostgreSQL and set `DATABASE_URL=postgresql+asyncpg://user:pass@host:5432/apimon`.
-4. Install the PostgreSQL driver: `pip install "apimon[postgres]"` (already included in the Docker image).
+4. Install the PostgreSQL driver: `pip install asyncpg` (already included in the Docker image).
 5. From a source checkout, run `alembic upgrade head` against the PostgreSQL URL.
 6. Copy the same `APIMON_SECRET_KEY` (or `secret.key`) so encrypted secrets remain decryptable.
 7. Start APIMon, sign in, and run a scan/import catalog; re-add alert channels or other config that is not part of the catalog export. For full data migration including raw history and rollups, use a SQL dump/data-migration tool of your choice (both backends use the same portable SQLAlchemy types).
@@ -66,8 +70,8 @@ The v1.0.0 schema is represented by revisions `c9be3f0467eb` → `d949319b0efc` 
 
 ## SDK upgrades
 
-- Python: `pip install --upgrade apimon-sdk`
-- Node.js: `npm install @apimon/sdk@latest`
-- Laravel: `composer update apimon/laravel`
+- Python: `pip install --upgrade --force-reinstall "git+https://github.com/Athaher-Sayem/API_MONITORING.git#subdirectory=sdks/python"`
+- Node.js: `git pull` in your clone, then `npm install <clone>/sdks/node` again
+- Laravel: `git pull` in your clone, then `composer update apimon/laravel`
 
 SDK configuration and wire format (`POST /ingest/v1/batch`) are backward compatible within 1.x. Always upgrade servers before SDKs when a release note says so.

@@ -46,7 +46,7 @@ async def discover_with_browser(
 ) -> BrowserDiscoveryResult:
     result = BrowserDiscoveryResult()
     if not browser_available():
-        result.warnings.append("Deep browser scan unavailable: install the webscan extra (pip install 'apimon[webscan]' && playwright install chromium)")
+        result.warnings.append("Deep browser scan unavailable: install Playwright (pip install playwright && playwright install chromium)")
         return result
     from apimon.monitor.ssrf import SSRFError, validate_and_pin
 

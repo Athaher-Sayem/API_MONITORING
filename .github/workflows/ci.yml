@@ -47,6 +47,31 @@ jobs:
           node-version: "22"
       - run: node --test sdks/node/test/sdk.test.js
 
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: python scripts/build_frontend.py
+      - run: pip install .
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - name: Start the demo workspace
+        run: |
+          apimon demo --port 8091 --no-browser --reset --data-dir "$RUNNER_TEMP/demo" > "$RUNNER_TEMP/demo.log" 2>&1 &
+          curl --retry 60 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:8091/healthz
+      - run: npx playwright test
+        working-directory: frontend
+      - if: failure()
+        run: cat "$RUNNER_TEMP/demo.log"
+
   docker:
     runs-on: ubuntu-latest
     needs: [backend, frontend]

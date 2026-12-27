@@ -42,12 +42,12 @@ Run this checklist before tagging any release.
 - [ ] Demo mode (`apimon demo`), public status page, and white-label branding work.
 - [ ] Offline license keys verify and gate Starter/Pro/Business limits; over-limit behavior never deletes data or stops existing monitoring.
 - [ ] No secrets in logs/API responses; no scanned repository code is ever executed.
-- [ ] `pip install apimon` and `docker compose up` both produce a working product.
+- [ ] A fresh clone (`python scripts/build_frontend.py`, `pip install .`) and `docker compose up` both produce a working product.
 - [ ] README, configuration reference, security guide, upgrade guide, troubleshooting FAQ, SDK docs, commercial license, and CI/CD workflows are in place.
 
 ## 5. Tag and publish
 
 - [ ] Tag `v<version>` and push the tag (triggers `.github/workflows/release.yml`).
-- [ ] Verify GitHub Release assets, GHCR Docker image, PyPI wheel, `apimon-sdk` package, `@apimon/sdk`, and Packagist tag as configured.
+- [ ] Verify GitHub Release assets, GHCR Docker image, `apimon-sdk` package, `@apimon/sdk`, and Packagist tag as configured.
 - [ ] Verify secrets for publishing are stored only in GitHub Actions secrets, never in the repository.
 - [ ] Announce with screenshots from the demo workspace.

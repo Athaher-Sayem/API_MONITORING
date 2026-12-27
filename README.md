@@ -10,11 +10,27 @@ APIMon is a self-hosted, install-and-go API monitoring platform. Paste a website
 
 ## Quick start
 
+With Docker:
+
 ```bash
-pip install apimon
+git clone https://github.com/Athaher-Sayem/API_MONITORING.git
+cd API_MONITORING
+docker compose up --build        # then open http://localhost:8000
+```
+
+Or with Python 3.11+ and Node.js 22 (Node is needed only to build the dashboard):
+
+```bash
+git clone https://github.com/Athaher-Sayem/API_MONITORING.git
+cd API_MONITORING
+python scripts/build_frontend.py
+pip install .
 apimon init https://github.com/acme/orders-api
 apimon start
 ```
+
+> **Do not run `pip install apimon`.** That name on PyPI belongs to a different project.
+> APIMon is not on PyPI, npm or Packagist.
 
 `apimon init` clones the repository shallowly, detects the stack, extracts endpoints from specs and source, builds the catalog, and prints a confidence summary. `apimon start` launches the API, embedded scheduler, and alert worker, then prints the dashboard URL.
 
@@ -33,7 +49,7 @@ Website URL → scope + ownership verification → static pages/specs/forms → 
 - Finds APIs from `robots.txt`/`sitemap.xml`, OpenAPI/Swagger locations, GraphQL indicators, page links/forms, inline scripts and JS bundles (`fetch`, `axios`, XHR and path templates), and client-rendered network traffic captured in an isolated headless browser.
 - Groups concrete URLs into templates (`/orders/123` → `/orders/{id}`), deduplicates across sources, scores `high`/`medium`/`low` confidence, and records evidence (spec URL, JS file/line, browser response, or probe).
 - Runs safe GET/HEAD baseline probes only, learns expected status codes and JSON response shape, and detects SPA/soft-404 fallbacks. Write methods are never called and are added paused until explicitly acknowledged.
-- Requires lightweight domain ownership verification (HTML meta tag, verification file, or DNS TXT) before active probing, browser capture, or activation. Static analysis of public pages works before verification. The Docker image includes Chromium; pip installs use `pip install "apimon[webscan]" && playwright install chromium` and automatically fall back to static + JS bundle discovery when a browser is unavailable.
+- Requires lightweight domain ownership verification (HTML meta tag, verification file, or DNS TXT) before active probing, browser capture, or activation. Static analysis of public pages works before verification. The Docker image includes Chromium; Python installs use `pip install playwright && playwright install chromium` and automatically fall back to static + JS bundle discovery when a browser is unavailable.
 - Optional scheduled re-scans keep the catalog current and produce reviewable new/changed/removed diffs.
 
 See [docs/DISCOVERY.md](docs/DISCOVERY.md) for the full workflow, API endpoints and safety rules.
@@ -101,7 +117,7 @@ The image builds the dashboard in a Node stage, installs only Python at runtime,
 - [Commercial license](docs/COMMERCIAL_LICENSE.md)
 - [Release checklist](docs/RELEASE_CHECKLIST.md)
 - [Private license generator](tools/license-gen/README.md)
-- [Master specification](apimon-master-prompt.md)
+- [Master specification](docs/product-brief.md)
 
 ## CLI
 

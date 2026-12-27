@@ -3,7 +3,7 @@
 Lightweight, non-blocking real-traffic monitoring for FastAPI, Starlette, Flask, and Django.
 
 ```bash
-pip install apimon-sdk
+pip install "git+https://github.com/Athaher-Sayem/API_MONITORING.git#subdirectory=sdks/python"
 ```
 
 ## FastAPI

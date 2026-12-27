@@ -1,3 +1,5 @@
+> The original brief, kept as history. APIMon was never published on PyPI: the name `apimon` there belongs to a different project, so do not follow the install command below. See the [README](../README.md).
+
 # MASTER PROMPT: APIMon, a Self-Hosted API Monitoring Platform
 
 > Paste this whole file into your AI coding tool (Claude Code recommended) as the project brief.

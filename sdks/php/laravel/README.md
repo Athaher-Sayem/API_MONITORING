@@ -3,7 +3,9 @@
 Non-blocking real-traffic monitoring middleware for Laravel (10, 11, 12 / PHP 8.1+).
 
 ```bash
-composer require apimon/laravel
+git clone https://github.com/Athaher-Sayem/API_MONITORING.git
+composer config repositories.apimon path ./API_MONITORING/sdks/php/laravel
+composer require "apimon/laravel:*@dev"
 php artisan vendor:publish --tag=apimon-config
 ```
 

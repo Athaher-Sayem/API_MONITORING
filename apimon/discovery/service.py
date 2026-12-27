@@ -165,7 +165,7 @@ async def discover_site(
                 if options.mode == "browser":
                     warnings.append(
                         "Browser deep scan requested but Playwright is not installed; used static + "
-                        "JavaScript bundle analysis instead. Install with: pip install 'apimon[webscan]' "
+                        "JavaScript bundle analysis instead. Install with: pip install playwright "
                         "&& playwright install chromium"
                     )
                 else:

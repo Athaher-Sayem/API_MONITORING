@@ -43,15 +43,15 @@ interface RealtimeOverview {
 
 function snippetFor(language: "python" | "node" | "php" | "laravel", ingestUrl: string, apiKey: string): string {
   if (language === "python") {
-    return `pip install apimon-sdk\n\nfrom fastapi import FastAPI\nfrom apimon_sdk import APIMonMiddleware\n\napp = FastAPI()\napp.add_middleware(\n    APIMonMiddleware,\n    api_key="${apiKey}",\n    endpoint="${ingestUrl}",\n    app_name="orders-api",\n    sampling_rate=1.0,\n)`;
+    return `pip install "git+https://github.com/Athaher-Sayem/API_MONITORING.git#subdirectory=sdks/python"\n\nfrom fastapi import FastAPI\nfrom apimon_sdk import APIMonMiddleware\n\napp = FastAPI()\napp.add_middleware(\n    APIMonMiddleware,\n    api_key="${apiKey}",\n    endpoint="${ingestUrl}",\n    app_name="orders-api",\n    sampling_rate=1.0,\n)`;
   }
   if (language === "node") {
-    return `npm install @apimon/sdk\n\nconst express = require("express");\nconst { apimonMiddleware } = require("@apimon/sdk");\n\nconst app = express();\napp.use(apimonMiddleware({\n  apiKey: "${apiKey}",\n  endpoint: "${ingestUrl}",\n  appName: "orders-api",\n  samplingRate: 1.0,\n}));`;
+    return `git clone https://github.com/Athaher-Sayem/API_MONITORING.git\nnpm install ./API_MONITORING/sdks/node\n\nconst express = require("express");\nconst { apimonMiddleware } = require("@apimon/sdk");\n\nconst app = express();\napp.use(apimonMiddleware({\n  apiKey: "${apiKey}",\n  endpoint: "${ingestUrl}",\n  appName: "orders-api",\n  samplingRate: 1.0,\n}));`;
   }
   if (language === "php") {
     return `require __DIR__ . '/apimon.php';\n\napimon_install([\n    'api_key' => "${apiKey}",\n    'endpoint' => "${ingestUrl}",\n    'app_name' => "my-php-app",\n    'sampling_rate' => 1.0,\n]);`;
   }
-  return `composer require apimon/laravel\n\n// config/apimon.php\nreturn [\n    'api_key' => env('APIMON_API_KEY', '${apiKey}'),\n    'endpoint' => '${ingestUrl}',\n    'app_name' => 'orders-api',\n    'sampling_rate' => 1.0,\n];\n\n// The service provider registers the middleware automatically.`;
+  return `git clone https://github.com/Athaher-Sayem/API_MONITORING.git\ncomposer config repositories.apimon path ./API_MONITORING/sdks/php/laravel\ncomposer require "apimon/laravel:*@dev"\n\n// config/apimon.php\nreturn [\n    'api_key' => env('APIMON_API_KEY', '${apiKey}'),\n    'endpoint' => '${ingestUrl}',\n    'app_name' => 'orders-api',\n    'sampling_rate' => 1.0,\n];\n\n// The service provider registers the middleware automatically.`;
 }
 
 function isLocalIngestUrl(url: string): boolean {

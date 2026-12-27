@@ -4,16 +4,18 @@ The SDKs report request metadata from inside your applications to APIMon. They a
 
 ## Install snippets
 
+The SDKs are not published on PyPI, npm or Packagist. Install them from this repository only: a package with the same name in a public registry would not be ours.
+
 1. Open **Real Traffic** in the dashboard for your project.
 2. Click **Generate SDK key** (stored hashed; the raw key is shown once).
 3. Copy the snippet for Python, Node.js, or Laravel.
 
 | SDK | Package | Frameworks | Source |
 |---|---|---|---|
-| Python | `pip install apimon-sdk` | FastAPI, Starlette, Flask, Django (WSGI), plus the low-level client | `sdks/python` |
-| Node.js | `npm install @apimon/sdk` | Express, Fastify, NestJS | `sdks/node` |
+| Python | `pip install "git+https://github.com/Athaher-Sayem/API_MONITORING.git#subdirectory=sdks/python"` | FastAPI, Starlette, Flask, Django (WSGI), plus the low-level client | `sdks/python` |
+| Node.js | `npm install ./API_MONITORING/sdks/node` from a clone | Express, Fastify, NestJS | `sdks/node` |
 | PHP (single file) | Download `apimon.php` from `/api/v1/sdks/php/apimon.php` or Real Traffic → Plain PHP | Any PHP 7.4+ script or framework (drop-in `apimon_install([...])`) | `apimon/sdk_assets/php/apimon.php` |
-| Laravel | `composer require apimon/laravel` | Laravel 10/11/12 | `sdks/php/laravel` |
+| Laravel | Path repository, see [its README](../sdks/php/laravel/README.md) | Laravel 10/11/12 | `sdks/php/laravel` |
 
 The plain-PHP single-file SDK buffers request metadata in the temp directory, flushes batches after the response when `fastcgi_finish_request` / `litespeed_finish_request` is available, re-queues failed sends, strips query strings, and normalizes numeric/UUID path segments to `{id}`.
 

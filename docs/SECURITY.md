@@ -4,7 +4,7 @@ APIMon is designed to be self-hosted and internet-adjacent, so it treats reposit
 
 ## Reporting a vulnerability
 
-Email the maintainer privately with reproduction steps, affected version, and impact. Do not open a public issue for unpatched vulnerabilities. We aim to acknowledge reports within 3 business days.
+Use **Security → Report a vulnerability** on the GitHub repository, with reproduction steps, affected version, and impact. Do not open a public issue for unpatched vulnerabilities. We aim to acknowledge reports within 3 business days.
 
 ## Authentication and access control
 

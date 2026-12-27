@@ -51,7 +51,7 @@ test.describe("APIMon demo workspace", () => {
     await expect(page.getByText("On-call webhook")).toBeVisible();
     await expect(page.getByText("demo-hmac-secret")).toHaveCount(0);
     await page.getByRole("tab", { name: "History" }).click();
-    await expect(page.getByText("Deliveries").or(page.locator("table"))).toBeVisible();
+    await expect(page.locator("table")).toBeVisible();
   });
 
   test("incident detail shows timeline, notes and actions", async ({ page }) => {
