@@ -8,6 +8,26 @@ APIMon is a self-hosted, install-and-go API monitoring platform. Paste a website
 
 <p align="center"><sub>Overview · <a href="docs/screenshots/discovery-dark.png">Discovery</a> · <a href="docs/screenshots/endpoints-dark.png">Endpoints</a> · <a href="docs/screenshots/alerts-dark.png">Alerts</a> · <a href="docs/screenshots/overview-light.png">Light theme</a> — captured from the seeded demo workspace.</sub></p>
 
+## How it fits together
+
+```mermaid
+flowchart TD
+    W[Website URL] --> D[Discovery]
+    G[Repository] --> S[Scanner]
+    D --> C[API catalog]
+    S --> C
+    C --> M[Scheduled checks]
+    M --> I[Incidents]
+    K[SDK: real traffic] --> I
+    I --> R[Alert rules]
+    R --> E[Email]
+    R --> H[Signed webhooks]
+    M --> DB[(SQLite or PostgreSQL)]
+    I --> DB
+    DB --> A[FastAPI]
+    A -->|live events| B[React dashboard]
+```
+
 ## Quick start
 
 With Docker:
